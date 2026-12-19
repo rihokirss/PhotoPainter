@@ -19,7 +19,7 @@ struct PhotoDetails {
 class Catalog {
   public:
     void begin(fs::FS *disk) { store = disk; }
-    PhotoDetails get(uint32_t id) const;
+    PhotoDetails get(uint32_t id, bool *readable = nullptr) const;
     bool save(uint32_t id, const PhotoDetails &details);
     void erase(uint32_t id);
 

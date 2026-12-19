@@ -88,7 +88,6 @@ struct Session {
         if (decision == DeleteConfirmation::Decision::Waiting) return;
         if (decision == DeleteConfirmation::Decision::Confirm) result.trashId = trashTarget;
         // An ambiguous reply ends this action without dispatching another tool.
-        result.existing = true;
         accepted = true;
     }
     std::mutex transcriptLock;
@@ -156,14 +155,26 @@ struct Session {
             }
             if (!accepted && !deleteRequested && nested["type"] == "response.output_item.done" &&
                 item["type"] == "function_call" &&
-                (item["name"] == "generate_photo" || item["name"] == "show_photo")) {
+                (item["name"] == "generate_photo" || item["name"] == "show_photo" ||
+                 item["name"] == "favorite_photo" || item["name"] == "surprise_photo")) {
                 DynamicJsonDocument args(3072);
-                if (deserializeJson(args, item["arguments"].as<const char *>())) {
+                if (deserializeJson(args, item["arguments"] | "") || !args.is<JsonObject>()) {
                     failure = "Vigane pildisoov";
                     return;
                 }
-                result.existing = item["name"] == "show_photo";
-                result.prompt = args[result.existing ? "query" : "prompt"] | "";
+                if (item["name"] == "favorite_photo" || item["name"] == "surprise_photo") {
+                    if (args.size()) {
+                        failure = "Vigane galeriikäsk";
+                        return;
+                    }
+                    result.action = item["name"] == "favorite_photo" ? VoiceAction::Favorite
+                                                                     : VoiceAction::Surprise;
+                    accepted = true;
+                    return;
+                }
+                const bool show = item["name"] == "show_photo";
+                result.action = show ? VoiceAction::Show : VoiceAction::Generate;
+                result.prompt = args[show ? "query" : "prompt"] | "";
                 result.prompt.trim();
                 if (result.prompt.length() && result.prompt.length() <= 2048)
                     accepted = true;
@@ -378,7 +389,7 @@ void streamAudio(Session &s, uint32_t start, const VoiceUpdate &update) {
             if ((replied && now - lastPlayback >= 700) || elapsed >= 6500) break;
             // Usually Live has already started speaking during delegation.
             // Only request a spoken update if it stayed silent.
-            if (!s.result.existing && !replied && !prompted && elapsed >= 1200) {
+            if (s.result.action == VoiceAction::Generate && !replied && !prompted && elapsed >= 1200) {
                 s.promptAck = true;
                 prompted = true;
             }
@@ -447,6 +458,7 @@ void streamAudio(Session &s, uint32_t start, const VoiceUpdate &update) {
     s.result.gaps = playback.gaps;
     s.result.queueMs = s.maxPending * 20;
     if (!requested || !s.result.closed || s.failure) {
+        s.result.action = VoiceAction::None;
         s.result.prompt.clear();
         s.result.trashId = 0;
     }

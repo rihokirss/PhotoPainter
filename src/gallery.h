@@ -1,5 +1,6 @@
 #pragma once
 #include "photo.h"
+#include "slideshow.h"
 #include "catalog.h"
 #include "voice_hints.h"
 #include <atomic>
@@ -39,7 +40,9 @@ class Gallery {
     uint8_t *climateBmp() const;
     bool isWide() const { return landscape; }
     bool orient(bool wide);
-    bool canSlide() const;
+    bool canSlide(bool favoritesOnly) const;
+    uint32_t slide(bool favoritesOnly, slideshow::Round *round) const;
+    uint32_t surprise() const;
     bool showClimate(const RoomSample &sample, bool rotate = false);
     bool refocusRoom(uint32_t id);
     uint32_t climateRevision() const { return roomRevision; }
@@ -70,6 +73,9 @@ class Gallery {
     DitherMode comparison = DitherMode::Photo;
     bool landscape = false;
     std::vector<uint32_t> photos;
+    mutable std::vector<uint32_t> favorites;
+    mutable uint32_t favoritesVersion = UINT32_MAX;
+    void loadFavorites() const;
     std::map<uint32_t, uint32_t> removed;
     bool prepare(const uint8_t *jpeg, size_t length, uint32_t id, bool wide, SmartCrop *initial = nullptr);
     bool unchanged() const;

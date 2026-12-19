@@ -165,7 +165,21 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
         }
         if (path === '/api/orientation' || path === '/api/slides') {
           if (path === '/api/orientation') status.wide = id === 1;
-          if (path === '/api/slides') status.slideMinutes = id;
+          if (path === '/api/slides') {
+            const flags = Number(u.searchParams.get('flags'));
+            assert(flags >= 0 && flags <= 7);
+            status.slideMinutes = id;
+            status.slideFavorites = !!(flags & 1);
+            status.dailyPhoto = !!(flags & 2);
+            status.quietHours = !!(flags & 4);
+            if (status.dailyPhoto) assert(status.slideFavorites && !id);
+            status.slidesPaused = status.slideFavorites && !rows.some((r) => r.favorite && r.id !== status.id);
+          }
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/surprise') {
+          assert.equal(u.search, '');
+          status.id = rows.find((r) => r.id !== status.id).id;
           return r.fulfill({ status: 202, body: 'OK' });
         }
         if (path === '/api/auto') {
@@ -370,8 +384,38 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.click('#frameOptions');
     assert(await p.locator('#trial').isHidden());
     assert(await p.locator('#info').evaluate((d) => d.scrollWidth <= d.clientWidth));
+    assert(await p.locator('#slideFavorites').isHidden());
+    assert(await p.locator('#quietHours').isHidden());
+    const beforeSchedule = posts.length;
+    await p.selectOption('#slides', '5');
+    await p.waitForFunction(() => !pending && latest.slideMinutes === 5);
+    await p.check('#slideFavorites');
+    await p.waitForFunction(() => !pending && latest.slideFavorites);
+    assert.match(await p.textContent('#slideHint'), /südamega/);
+    await p.check('#quietHours');
+    await p.waitForFunction(() => !pending && latest.quietHours);
+    assert(await p.locator('.prefsBody').evaluate((d) => d.scrollWidth <= d.clientWidth));
+    await p.selectOption('#slides', 'daily');
+    await p.waitForFunction(() => !pending && latest.dailyPhoto);
+    assert(await p.locator('#slideFavorites').isHidden());
+    assert(await p.locator('#quietHours').isHidden());
+    assert(await p.isChecked('#quietHours'));
+    status.slidesPaused = false;
+    await p.evaluate(() => refresh());
+    assert.match(await p.textContent('#slideHint'), /kell 8/);
+    assert.equal(await p.inputValue('#slides'), 'daily');
+    assert.equal(status.id, 14);
+    assert.deepEqual(posts.slice(beforeSchedule), Array(4).fill('/api/slides'));
+    if (process.env.PP_SLIDES) {
+      for (const width of [320, 390, 1080]) {
+        await p.setViewportSize({ width, height: 800 });
+        await p.click('[aria-controls=screenPrefs]');
+        await p.locator('#info').screenshot({ path: '.pio/slides-' + width + '.png' });
+      }
+    }
     await p.selectOption('#slides', '15');
     await p.waitForFunction(() => !pending && latest.slideMinutes === 15);
+    assert(!status.dailyPhoto && !status.slideFavorites && status.quietHours);
     const currentRow = rows.find((row) => row.id === status.id);
     currentRow.crop = { start: 106, span: 642, wide: false, ai: true };
     status.revision++;
@@ -549,6 +593,15 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.waitForFunction(() => !pending && !latest.ditherTest);
     assert.deepEqual(posts.slice(-4), ['/api/dither', '/api/show', '/api/hybrid', '/api/show']);
     assert.equal(rows.length, previousCount);
+    await p.click('#settings');
+    const beforeSurprise = posts.length;
+    const displayed = status.id;
+    await p.click('#surprise');
+    await p.waitForFunction((id) => !pending && latest.id !== id, displayed);
+    assert.deepEqual(posts.slice(beforeSurprise), ['/api/surprise']);
+    assert.equal(rows.length, previousCount);
+    assert(await p.locator('#info').isHidden());
+    status.id = displayed;
     status.timeReady = false;
     await p.evaluate(() => refresh());
     await p.click('#details');
@@ -601,6 +654,7 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     assert.equal(await p.locator('#displayTitle').innerText(), 'Sisekliima');
     await p.click('#settings');
     assert.equal(await p.locator('#roomTrial').count(), 0);
+    assert(await p.locator('#surprise').isHidden());
     assert.deepEqual(
       await p.locator('#roomMode option').evaluateAll((options) => options.map((o) => o.value)),
       ['0', '1'],

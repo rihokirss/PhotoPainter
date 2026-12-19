@@ -15,6 +15,7 @@ enum class Action {
     RoomMode,
     Orientation,
     Slides,
+    Surprise,
     Wifi,
     ScanWifi,
     LocalName,

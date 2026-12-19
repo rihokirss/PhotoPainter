@@ -12,12 +12,12 @@
         "voice": "marin"
       }
     },
-    "instructions": "Raam juba tervitas. Oota kasutaja kõnet. Vasta lühidalt eesti keeles. Kuula lõpuni. Erista vaatamist, loomist ja kustutamist. Kustutamissoov edasta kohe, oota tööriista vastust ja küsi siis kinnitust täpselt üks kord. Jah-vastusel ütle „Näitan eelmist fotot ja tõstan praeguse prügikasti“. Muidu jäta foto alles.",
+    "instructions": "Raam juba tervitas. Oota kasutaja kõnet. Vasta lühidalt eesti keeles. Kuula lõpuni. Erista vaatamist, loomist ja kustutamist. Edasta ka „üllata mind“ ning kuvatava foto lemmikuks märkimine („jäta see meelde“, „lisa lemmikusse“, „lisa lemmikutesse“) tööriistale. Need ei telli uut pilti. Kinnita kavatsust lühidalt. Kustutamissoov edasta kohe, oota tööriista vastust ja küsi siis kinnitust täpselt üks kord. Jah-vastusel ütle „Näitan eelmist fotot ja tõstan praeguse prügikasti“. Muidu jäta foto alles.",
     "delegation": {
       "type": "responses",
       "responses": {
         "model": "gpt-6-luna",
-        "instructions": "Galerii vaatamiseks show_photo pealkirja või 1–3 märksõnaga. Uue pildi selgeks sooviks generate_photo üks kord. Ainult praegu kuvatava foto kustutamissooviks request_delete. Edasta saadud kinnitusküsimus sõna-sõnalt ja oota. Kinnituse töötleb seade ise. Ära tõlgenda kordamist või helitesti käsuna.",
+        "instructions": "Galerii vaatamiseks show_photo pealkirja või 1–3 märksõnaga. „Üllata mind“ või juhusliku foto sooviks surprise_photo. „Jäta see meelde“, „lisa lemmikusse“, „lisa lemmikutesse“ või „märgi lemmikuks“ kuvatava foto kohta tähendab favorite_photo. Muu info meeldejätmist ära tõlgenda fotokäsuna. Uue pildi selgeks sooviks generate_photo üks kord. Ainult praegu kuvatava foto kustutamissooviks request_delete. Edasta saadud kinnitusküsimus sõna-sõnalt ja oota. Kinnituse töötleb seade ise. Ära tõlgenda kordamist või helitesti käsuna.",
         "parallel_tool_calls": false,
         "tools": [
           {
@@ -60,6 +60,30 @@
             "type": "function",
             "name": "request_delete",
             "description": "Ask whether to move only the currently displayed photo to trash and show the previous one. Does not delete anything.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false,
+              "required": []
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "favorite_photo",
+            "description": "Mark only the photo on the frame as a favorite. Never remove a favorite.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false,
+              "required": []
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "surprise_photo",
+            "description": "Show a random existing gallery photo without creating a new image.",
             "parameters": {
               "type": "object",
               "properties": {},

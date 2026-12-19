@@ -39,13 +39,17 @@ class Frame {
     bool advertise();
     bool wakeHeld = false;
     KeyButton keyButton;
-    uint32_t slideMinutes = 0, scheduleStart = 0;
+    slideshow::Plan slides;
+    slideshow::Round dailyRound;
+    uint32_t scheduleStart = 0;
+    time_t dailyDue = 0;
     void sleepNow();
     uint32_t lastCheck = 0;
     const char *updateResult = "";
     void checkRelease();
     bool roomAuto = false;
     uint32_t intervalMinutes() const;
+    uint32_t panelDelay();
     const char *runScheduled();
 
     bool autoDescribe = false;

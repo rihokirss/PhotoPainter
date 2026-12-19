@@ -50,17 +50,22 @@ void PhotoDetails::write(JsonObject row) const {
     }
 }
 
-PhotoDetails Catalog::get(uint32_t id) const {
+PhotoDetails Catalog::get(uint32_t id, bool *readable) const {
+    if (readable) *readable = false;
     std::lock_guard<std::mutex> guard(lock);
     PhotoDetails fields;
     if (!store || !id) return fields;
     String name = fileName(id);
     if (!store->exists(name)) name += ".bak";
-    if (!store->exists(name)) return fields;
+    if (!store->exists(name)) {
+        if (readable) *readable = true; // Older JPEGs may have no sidecar yet.
+        return fields;
+    }
     File file = store->open(name, FILE_READ);
     StaticJsonDocument<1536> doc;
     if (file && file.size() <= 1536 && !deserializeJson(doc, file) &&
         readFields(doc.as<JsonObjectConst>(), fields)) {
+        if (readable) *readable = true;
         fields.fromAI = doc["ai"] | false;
         fields.favorite = doc["favorite"] | false;
         JsonObjectConst box = doc["crop"];

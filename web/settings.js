@@ -33,6 +33,8 @@ function lockSettings(lock) {
   $('lightMode').disabled = $('testLights').disabled = lock;
   $('checkRelease').disabled = $('saveName').disabled = $('localName').disabled = lock;
   $('portrait').disabled = $('landscape').disabled = $('slides').disabled = lock;
+  $('slideFavorites').disabled = $('quietHours').disabled = lock;
+  $('surprise').disabled = lock || !(latest?.count > (latest.id ? 1 : 0));
   wifiPanel.lock(lock);
   $('roomMode').disabled = $('measureRoom').disabled = lock;
 }
@@ -41,24 +43,34 @@ function displaySettings(s) {
   displayDevice(s);
   $('portrait').setAttribute('aria-pressed', !s.wide);
   $('landscape').setAttribute('aria-pressed', !!s.wide);
-  $('slides').value = String(s.slideMinutes || 0);
+  $('slides').value = s.dailyPhoto ? 'daily' : String(s.slideMinutes || 0);
+  $('slideFavorites').checked = !!s.slideFavorites && !s.dailyPhoto;
+  $('slideFavorites').parentElement.hidden = !s.slideMinutes;
+  $('quietHours').checked = !!s.quietHours;
+  $('quietHours').parentElement.hidden = !(s.slideMinutes || s.roomMode);
+  $('surprise').hidden = !(s.count > (s.id ? 1 : 0));
   $('formatHint').textContent = s.wide ? 'Rõhtfoto · 5:3' : 'Püstfoto · 3:5';
   const position = s.wide ? 'Rõhtne' : 'Püstine';
+  const active = s.slideMinutes || s.dailyPhoto;
+  const waiting = !s.timeReady && (s.dailyPhoto || s.quietHours);
+  const paused = s.slidesPaused || waiting;
   $('formatLabel').textContent =
-    position +
-    ' · ' +
-    (s.slideMinutes ? (s.slidesPaused ? 'Pausil' : $('slides').selectedOptions[0].textContent) : 'Seaded');
-  $('slideHint').textContent = s.slidesPaused
-    ? s.climate
-      ? 'Piltide vahetus jätkub, kui taastad foto.'
-      : 'Lisa galeriisse vähemalt kaks fotot.'
-    : s.slideMinutes
-      ? 'Raam vahetab fotosid ka akutoitel. Värskendus kestab umbes 30 sekundit.'
-      : 'Vali, kui kaua iga galerii foto ekraanil püsib.';
+    position + ' · ' + (active ? (paused ? 'Pausil' : $('slides').selectedOptions[0].textContent) : 'Seaded');
+  let hint = '';
+  if (active && s.climate) hint = 'Pildid vahetuvad taas, kui taastad foto.';
+  else if (active && waiting) hint = 'Ootan võrgukella.';
+  else if (s.slidesPaused)
+    hint = s.slideFavorites ? 'Märgi galeriis südamega veel mõni foto.' : 'Lisa galeriisse vähemalt kaks fotot.';
+  else if (s.dailyPhoto) hint = 'Igal hommikul kell 8 üks lemmik. Kordused algavad pärast täisringi.';
+  else if (s.slideMinutes) hint = 'Pildid vahetuvad ka akutoitel. Värskendus kestab umbes 30 sekundit.';
+  else if (!$('surprise').hidden) hint = '„Üllata mind“ näitab raamil juhuslikku fotot galeriist.';
+  $('slideHint').textContent = hint;
   $('roomMode').value = String(s.roomMode || 0);
   $('roomHint').textContent =
     s.roomMode === 1
-      ? 'Näitude vaates vilgub kogu ekraan iga 10 minuti järel.'
+      ? s.quietHours
+        ? 'Näidud uuenevad iga 10 minuti järel. Öörahu ajal jääb ekraan samaks.'
+        : 'Näitude vaates vilgub kogu ekraan iga 10 minuti järel.'
       : 'Näidud uuenevad veebis jooksvalt. Raamil jääb mõõtmise aeg nähtavale.';
   $('measureRoom').hidden = !(s.climate && s.roomPhoto === false && s.id);
   $('networkName').textContent = s.ssid || 'Ühendan…';
@@ -73,7 +85,18 @@ for (const [id, value] of [
     $('info').close();
     post('/api/orientation?id=' + value);
   };
-$('slides').onchange = () => post('/api/slides?id=' + $('slides').value);
+function saveSlides() {
+  const value = $('slides').value;
+  const daily = value === 'daily';
+  const favorites = daily || (value !== '0' && $('slideFavorites').checked);
+  const flags = Number(favorites) + (daily ? 2 : 0) + ($('quietHours').checked ? 4 : 0);
+  post('/api/slides?id=' + (daily ? 0 : value) + '&flags=' + flags);
+}
+$('slides').onchange = $('slideFavorites').onchange = $('quietHours').onchange = saveSlides;
+$('surprise').onclick = () => {
+  $('info').close();
+  post('/api/surprise');
+};
 $('roomMode').onchange = () => post('/api/room-mode?id=' + $('roomMode').value);
 $('measureRoom').onclick = () => {
   $('info').close();

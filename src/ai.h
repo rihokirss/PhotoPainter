@@ -8,13 +8,16 @@ struct VoiceStartup {
     uint32_t greeting = 0, cue = 0, ready = 0, firstPacket = 0, speech = 0;
 };
 
+enum class VoiceAction { None, Show, Generate, Favorite, Surprise };
+
 struct Conversation {
+    VoiceAction action = VoiceAction::None;
     VoiceStartup startup;
     String prompt;
     uint32_t trashId = 0;
     const char *error = nullptr;
     uint32_t seconds = 0;
-    bool closed = false, existing = false, connectionFailed = false;
+    bool closed = false, connectionFailed = false;
     unsigned gaps = 0, queueMs = 0, duplexMs = 0;
     uint32_t gapRxMs = 0, gapDspUs = 0, maxDspUs = 0;
 };

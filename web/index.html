@@ -316,6 +316,7 @@
                 <label for="slides">Pildi vahetus</label>
                 <select id="slides" disabled>
                   <option value="0">Väljas</option>
+                  <option value="daily">Päeva pilt</option>
                   <option value="3">3 min</option>
                   <option value="5">5 min</option>
                   <option value="10">10 min</option>
@@ -328,7 +329,16 @@
                   <option value="1440">24 tundi</option>
                 </select>
               </div>
-              <small id="slideHint"></small>
+              <div class="slideChoices">
+                <label class="auto" hidden><input type="checkbox" id="slideFavorites" disabled />Ainult lemmikud</label>
+                <label class="auto" hidden><input type="checkbox" id="quietHours" disabled />Öörahu 23–07</label>
+              </div>
+              <small id="slideHint" role="status"></small>
+              <button id="surprise" class="plain" disabled title="Näita raamil juhuslikku fotot galeriist">
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1.5-2 2-3 4-3h3m-3-3 3 3-3 3"/>
+                </svg>Üllata mind
+              </button>
             </div>
             <div class="prefBlock">
               <h3>Sisekliima</h3>
@@ -531,7 +541,11 @@
               </p>
             </details>
             <details>
-              <summary>Fotode otsimine ja kustutamine</summary>
+              <summary>Galerii ja lemmikud</summary>
+              <p>
+                „Üllata mind“ näitab juhuslikku fotot galeriist. „Jäta see meelde“, „lisa lemmikusse“
+                ja „lisa lemmikutesse“ märgivad raamil oleva foto lemmikuks.
+              </p>
               <p>
                 Ütle „Näita galeriist merepilti“ või „Kustuta praegu ees olev pilt“. Kustutamiseks kuula
                 kinnitusküsimus lõpuni ja vasta „jah“ või „ei“. Prügikastist saab foto 30 päeva jooksul

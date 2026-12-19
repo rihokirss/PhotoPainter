@@ -345,6 +345,8 @@ esp_err_t post(httpd_req_t *req) {
         job.action = Action::Rotate;
     else if (!strcmp(req->uri, "/api/measure") && images->climate().valid)
         job.action = Action::MeasureRoom;
+    else if (!strcmp(req->uri, "/api/surprise"))
+        job.action = Action::Surprise;
     else if (!parseId(req, job.id))
         return reject("Vigane foto number");
     else if (!strncmp(req->uri, "/api/lights?", 12) && job.id <= 1)
@@ -353,9 +355,18 @@ esp_err_t post(httpd_req_t *req) {
         job.action = Action::RoomMode;
     else if (!strncmp(req->uri, "/api/orientation?", 17) && job.id <= 1)
         job.action = Action::Orientation;
-    else if (!strncmp(req->uri, "/api/slides?", 12) && slideshow::valid(job.id))
+    else if (!strncmp(req->uri, "/api/slides?", 12) && slideshow::valid(job.id)) {
+        char query[48], flags[2];
+        if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK)
+            return reject("Vigane ajastus");
+        const auto result = httpd_query_key_value(query, "flags", flags, sizeof(flags));
+        if (result != ESP_ERR_NOT_FOUND) {
+            if (result != ESP_OK || flags[0] < '0' || flags[0] > '7') return reject("Vigane ajastus");
+            job.id |= uint32_t(flags[0] - '0') << 16;
+            if (slideshow::Plan::decode(job.id).encode() != job.id) return reject("Vigane ajastus");
+        }
         job.action = Action::Slides;
-    else if (!strncmp(req->uri, "/api/trash-current?", 19) && images->selected() == job.id &&
+    } else if (!strncmp(req->uri, "/api/trash-current?", 19) && images->selected() == job.id &&
              images->canReplace() && trash::validTime(time(nullptr)))
         job.action = Action::TrashCurrent;
     else if (!strncmp(req->uri, "/api/hybrid?", 12) && job.id && images->selected() == job.id &&
@@ -434,6 +445,7 @@ bool startPortal(Gallery &gallery, bool setup) {
                                   {"/api/room-mode", HTTP_POST, post},
                                   {"/api/orientation", HTTP_POST, post},
                                   {"/api/slides", HTTP_POST, post},
+                                  {"/api/surprise", HTTP_POST, post},
                                   {"/api/catalog", HTTP_GET, catalogPage},
                                   {"/api/focus", HTTP_POST, post},
                                   {"/api/details", HTTP_POST, post},

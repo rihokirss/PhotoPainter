@@ -136,6 +136,28 @@
   font-weight: 600;
   min-width: 118px;
 }
+.slideChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.slideChoices .auto {
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.slideChoices input {
+  margin: 0;
+}
+#surprise {
+  color: var(--accent);
+  margin: 4px 0 -7px -8px;
+  padding: 8px;
+}
+#slideHint:empty {
+  display: none;
+}
 .roomCard,
 .netCard {
   border-radius: 14px;

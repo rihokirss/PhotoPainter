@@ -114,9 +114,12 @@ void Frame::showJob(Job job) {
         return finish(gallery.refocusRoom(job.id) ? nullptr : "Fookus salvestati, kuid pildiriba ei uuenenud");
     }
     if (job.action == Action::Slides) {
-        if (!prefs.putUInt("slideMin", job.id)) return finish("Intervalli ei saanud salvestada");
-        slideMinutes = job.id;
-        if (!room.valid) scheduleStart = millis();
+        const auto plan = slideshow::Plan::decode(job.id);
+        if (!prefs.putUInt("slidePlan", plan.encode())) return finish("Ajastust ei saanud salvestada");
+        if (slides.daily != plan.daily) dailyDue = 0;
+        if (!room.valid && (slides.minutes != plan.minutes || slides.favorites != plan.favorites))
+            scheduleStart = millis();
+        slides = plan;
         return finish();
     }
     if (job.action == Action::Orientation && gallery.isWide() == bool(job.id)) return finish();
@@ -125,6 +128,11 @@ void Frame::showJob(Job job) {
         roomAuto = job.id == 1;
         if (room.valid) scheduleStart = millis();
         return finish();
+    }
+    if (job.action == Action::Surprise) {
+        job.id = gallery.surprise();
+        if (!job.id) return finish("Galeriis pole teist fotot");
+        job.action = Action::Show;
     }
     if (job.action == Action::Show && !job.id) return finish();
     if (job.action == Action::Climate && room.valid && !gallery.selected())
@@ -212,21 +220,23 @@ void Frame::voice() {
     gapDspUs = session.gapDspUs;
     maxDspUs = session.maxDspUs;
     if (session.closed) prefs.putUInt("duration", lastSeconds);
-    if (session.trashId && session.closed && !session.error) {
-        WiFi.setSleep(true);
-        return showJob({Action::TrashCurrent, session.trashId});
+    if (session.action != VoiceAction::Generate || session.error) WiFi.setSleep(true);
+    if (session.error || !session.closed) return finish(session.error);
+    if (session.trashId) return showJob({Action::TrashCurrent, session.trashId});
+    if (session.action == VoiceAction::Favorite) {
+        const auto id = gallery.selected();
+        if (!id || gallery.climate().valid) return finish("Raamil ei ole praegu fotot");
+        return finish(gallery.favorite(id, true) ? nullptr : "Lemmikut ei saanud salvestada");
     }
-    if (session.error || session.prompt.isEmpty()) {
-        WiFi.setSleep(true);
-        return finish(session.error);
-    }
-    if (session.existing) {
-        WiFi.setSleep(true);
+    if (session.action == VoiceAction::Surprise) return showJob({Action::Surprise});
+    if (session.prompt.isEmpty()) return finish();
+    if (session.action == VoiceAction::Show) {
         const uint32_t id = gallery.findPhoto(session.prompt);
         if (!id) return finish("Galeriis sobivat fotot ei leitud");
         return showJob({Action::Show, id});
     }
-    createImage(session.prompt);
+    if (session.action == VoiceAction::Generate) return createImage(session.prompt);
+    finish();
 }
 
 void Frame::createImage(const String &prompt) {

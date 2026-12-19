@@ -161,16 +161,47 @@ bool Gallery::setFocus(uint32_t id, int start, bool &redraw) {
 bool Gallery::favorite(uint32_t id, bool value) {
     std::lock_guard<std::mutex> guard(dataLock);
     if (!exists(id)) return false;
-    auto row = catalog.get(id);
+    bool readable;
+    auto row = catalog.get(id, &readable);
+    if (!readable) return false;
+    if (row.favorite == value) return true;
     row.favorite = value;
     if (!catalog.save(id, row)) return false;
     ++version;
     return true;
 }
 
-bool Gallery::canSlide() const {
+// Caller holds dataLock. Read sidecars only for an active favorites plan,
+// once per catalog revision, never once per timer tick.
+void Gallery::loadFavorites() const {
+    if (favoritesVersion == revision()) return;
+    favorites.clear();
+    for (auto id : photos)
+        if (catalog.get(id).favorite) favorites.push_back(id);
+    favoritesVersion = revision();
+}
+
+bool Gallery::canSlide(bool favoritesOnly) const {
     std::lock_guard<std::mutex> guard(dataLock);
-    return !room.valid && photos.size() > 1;
+    if (room.valid) return false;
+    if (!favoritesOnly) return photos.size() > 1;
+    loadFavorites();
+    return favorites.size() > 1 || (!favorites.empty() && favorites.front() != current);
+}
+
+uint32_t Gallery::slide(bool favoritesOnly, slideshow::Round *round) const {
+    std::lock_guard<std::mutex> guard(dataLock);
+    if (!favoritesOnly) return step(1);
+    loadFavorites();
+    if (round) return round->next(favorites, current, esp_random());
+    if (favorites.empty()) return 0;
+    auto it = std::upper_bound(favorites.begin(), favorites.end(), current);
+    return it == favorites.end() ? favorites.front() : *it;
+}
+
+uint32_t Gallery::surprise() const {
+    std::lock_guard<std::mutex> guard(dataLock);
+    return slideshow::surprise(photos, current, esp_random());
 }
 
 bool Gallery::canReplace() const {

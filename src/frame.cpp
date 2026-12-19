@@ -62,7 +62,7 @@ bool Frame::clockReady() {
 }
 
 void Frame::updateStatus() {
-    DynamicJsonDocument status(4096);
+    DynamicJsonDocument status(4608);
     status["state"] = state;
     status["wake"] = boardWakeReason();
     status["busy"] = busy.load();
@@ -77,8 +77,11 @@ void Frame::updateStatus() {
     status["wide"] = gallery.isWide();
     status["ditherTest"] = gallery.comparisonMode() != DitherMode::Photo;
     status["hybridTest"] = gallery.comparisonMode() == DitherMode::Hybrid;
-    status["slideMinutes"] = slideMinutes;
-    status["slidesPaused"] = slideMinutes && !gallery.canSlide();
+    status["slideMinutes"] = slides.minutes;
+    status["slideFavorites"] = slides.favorites;
+    status["dailyPhoto"] = slides.daily;
+    status["quietHours"] = slides.quiet;
+    status["slidesPaused"] = slides.enabled() && !gallery.canSlide(slides.favorites);
     const auto room = gallery.climate();
     status["roomMode"] = int(roomAuto);
     status["roomPhoto"] = room.valid == roomWithPhoto;
@@ -183,18 +186,27 @@ void Frame::setup() {
     roomAuto = prefs.getUChar("roomMode", 0) == 1;
     setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4", 1);
     tzset();
-    slideMinutes = prefs.getUInt("slideMin", 0);
-    if (!slideshow::valid(slideMinutes)) slideMinutes = 0;
-    // A daily update wake must not advance the slideshow. Ordinary panel
-    // wakes can still return to sleep before starting Wi-Fi.
+    slides = slideshow::Plan::decode(prefs.getUInt("slidePlan", prefs.getUInt("slideMin", 0)));
+    if (prefs.getBytesLength("dailyRound") == sizeof(dailyRound))
+        prefs.getBytes("dailyRound", &dailyRound, sizeof(dailyRound));
     scheduleStart = millis();
     const bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
     const auto now = uint32_t(time(nullptr));
-    if (timer && updateWake && intervalMinutes() && panelDue > now) {
-        const uint32_t interval = intervalMinutes() * 60;
-        scheduleStart -= (interval - std::min(interval, panelDue - now)) * 1000;
-    } else if (timer && intervalMinutes() && digitalRead(keyPin) && digitalRead(bootPin)) {
-        if (const auto error = runScheduled()) {
+    const auto interval = intervalMinutes();
+    if (timer && panelDue) {
+        if (interval) {
+            const uint32_t left = panelDue > now ? panelDue - now : 0;
+            scheduleStart -= (interval * 60 - std::min(interval * 60, left)) * 1000;
+        } else if (slides.daily && !gallery.climate().valid && clockReady()) {
+            dailyDue = panelDue;
+        }
+    }
+    // A timer wake can be early, solely for updates, or inside quiet hours.
+    // Recheck the same deadline used by the awake loop before pulsing the panel.
+    if (timer && !updateWake && panelDue && digitalRead(keyPin) && digitalRead(bootPin) &&
+        (!slides.quiet || clockReady()) && (!slides.daily || interval || clockReady())) {
+        const auto error = panelDelay() == 0 ? runScheduled() : nullptr;
+        if (error) {
             state = error;
             failed = true;
         } else {
@@ -216,7 +228,34 @@ void Frame::setup() {
 
 uint32_t Frame::intervalMinutes() const {
     if (gallery.climate().valid) return roomAuto ? 10 : 0;
-    return slideMinutes && gallery.canSlide() ? slideMinutes : 0;
+    return slides.minutes && gallery.canSlide(slides.favorites) ? slides.minutes : 0;
+}
+
+// Zero means due now. UINT32_MAX means no display wake should be armed.
+uint32_t Frame::panelDelay() {
+    const auto interval = intervalMinutes();
+    const time_t now = time(nullptr);
+    if (slides.quiet && !clockReady()) return UINT32_MAX;
+    uint32_t delayMs;
+    if (interval) {
+        dailyDue = 0; // A climate interval suspends the morning photo.
+        delayMs = slideshow::remaining(interval, scheduleStart, millis());
+    } else {
+        if (!slides.daily || !clockReady() || !gallery.canSlide(true)) {
+            dailyDue = 0;
+            return UINT32_MAX;
+        }
+        if (!dailyDue || slideshow::day(dailyDue) == dailyRound.date ||
+            (dailyDue < now && slideshow::day(dailyDue) != slideshow::day(now)))
+            dailyDue = slideshow::morning(now, dailyRound.date);
+        delayMs = dailyDue > now ? uint32_t(dailyDue - now) * 1000 : 0;
+    }
+    if (slides.quiet) {
+        const time_t target = now + delayMs / 1000;
+        const time_t allowed = slideshow::afterQuiet(target);
+        if (allowed != target) delayMs = uint32_t(allowed - now) * 1000;
+    }
+    return delayMs;
 }
 
 const char *Frame::runScheduled() {
@@ -231,13 +270,22 @@ const char *Frame::runScheduled() {
         prefs.putUChar("roomMode", 0);
         return "Näitude värskendus ebaõnnestus. Automaatika peatatud.";
     }
-    const auto next = gallery.step(1);
+    auto round = dailyRound;
+    const auto next = gallery.slide(slides.favorites, slides.daily ? &round : nullptr);
     const bool ok = next && gallery.show(next);
     scheduleStart = millis();
-    if (ok) return nullptr;
-    slideMinutes = 0;
-    prefs.putUInt("slideMin", 0);
-    return "Pildi vahetus ebaõnnestus. Slaidiesitus peatatud.";
+    if (ok && !slides.daily) return nullptr;
+    if (ok) {
+        round.date = slideshow::day(time(nullptr));
+        dailyDue = 0;
+        dailyRound = round;
+        if (prefs.putBytes("dailyRound", &round, sizeof(round)) == sizeof(round)) return nullptr;
+    }
+    slides.minutes = 0;
+    slides.daily = false;
+    prefs.putUInt("slidePlan", slides.encode());
+    return ok ? "Päeva pilt on raamil, kuid järjekorra salvestamine nurjus. Vahetus peatatud."
+              : "Pildi vahetus ebaõnnestus. Slaidiesitus peatatud.";
 }
 
 void Frame::sleepNow() {
@@ -245,10 +293,9 @@ void Frame::sleepNow() {
     digitalWrite(redPin, HIGH);
     enableButtonWake();
     const uint32_t now = time(nullptr);
-    const auto interval = intervalMinutes();
-    uint32_t delayMs =
-        interval ? std::max(1000u, slideshow::remaining(interval, scheduleStart, millis())) : 0;
-    panelDue = interval ? now + (delayMs + 999) / 1000 : 0;
+    const auto wait = panelDelay();
+    uint32_t delayMs = wait == UINT32_MAX ? 0 : std::max(1000u, wait);
+    panelDue = delayMs ? now + (delayMs + 999) / 1000 : 0;
     updateWake = false;
     if ((networks.count || prefs.isKey("profiles") || prefs.isKey("network") || prefs.isKey("ssid")) &&
         release::powered(readings.usb, readings.battery)) {
@@ -373,11 +420,10 @@ void Frame::loop() {
     }
     static uint32_t lastScheduleCheck;
     const auto check = millis();
-    if ((slideMinutes || roomAuto) && check - lastScheduleCheck >= 1000 && digitalRead(keyPin) &&
+    if ((slides.enabled() || roomAuto) && check - lastScheduleCheck >= 1000 && digitalRead(keyPin) &&
         digitalRead(bootPin) && !busy.load()) {
         lastScheduleCheck = check;
-        const auto interval = intervalMinutes();
-        if (interval && !slideshow::remaining(interval, scheduleStart, check) && !busy.exchange(true)) {
+        if (panelDelay() == 0 && !busy.exchange(true)) {
             setState("Ekraan uueneb");
             finish(runScheduled());
         }

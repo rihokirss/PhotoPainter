@@ -123,6 +123,13 @@ Kahel esimesel mõõtmisel jõudis tervitus DAC-i elektrilisse võrdlussignaali 
 - Pärast kinnitamist kontrolli uuesti sama foto numbrit, teise foto olemasolu ja kellaaega. Jäta algne fail alles, kui eelmise foto kuvamine või aktiivse numbri salvestamine nurjub. Pärast taaskäivitust peab prügikasti foto olema taastatav algse numbri, pealkirja, märksõnade ja lemmikumärkega. Taastamine ei värskenda paneeli.
 - Kontrolli aegumist 30 päeva piiril. Puuduv kell, tuleviku ajatempel, valesti vormindatud nimi ja sama numbriga aktiivne foto peavad kustutamise välistama.
 
+### Pildivahetus ja lemmikud
+
+- Kui pildivahetus näib seisvat, võrdle olekuvälju `slideMinutes`, `dailyPhoto`, `slideFavorites`, `slidesPaused`, `climate`, `timeReady` ja `quietHours`. Päeva pildi korral on intervall null. Katseta ilma lemmikuteta, ühe juba ekraanil oleva lemmikuga ja kolme lemmikuga. Tühjast valikust ei tohi raam üle minna kogu galerii näitamisele.
+- Kontrolli kolme lemmikuga kolme järjestikust hommikut. Iga foto peab ilmuma üks kord. Taaskäivita pärast esimest pilti ja kontrolli, et sama päeva jooksul teist automaatset vahetust ei tule. Paneeli kinnituse puudumisel peab vahetus peatuma. Enne uuesti alustamist kontrolli toidet ja BUSY signaali.
+- Kui raam vilgub öösel, kontrolli Eesti kohalikku aega ning erista automaatset vahetust käsitsi saadetud käsust. Kell 22.59 algav viimane minut jäetakse vabaks, et tavapärane täisvärskendus lõpeks enne 23.00. Kontrolli nii foto kui ka sisekliima taimerit, kell 7 jätkumist ja akul eraldi uuenduskontrolliks ärkamist. Test `tests/slideshow.cpp` katab ka mõlemad kellakeeramised.
+- Proovi eraldi „Jäta see meelde“, „Lisa lemmikusse“ ja „Lisa lemmikutesse“. Korduv käsk peab jätma sama foto lemmikuks. Võrdle pealkirja, märksõnu, kärbet ja fotode arvu enne ning pärast. „Üllata mind“ peab näitama teist olemasolevat fotot. Katseta ka veebinuppu ilma API-võtmeta.
+
 ## OpenAI võtme kontroll
 
 - Kasuta brauseritestis väljamõeldud võtit ja kohalikku vastust. Olekuvastuses tohivad olla `keySet`, `keyResult`, `keyError` ja `keyRevision`. Ära väljasta võtme fragmente ega OpenAI veavastuse algteksti. Võtme sisestusväli peab olema tühi pärast saatmist ja dialoogi sulgemist.
