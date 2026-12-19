@@ -61,6 +61,10 @@ Veebiliides on paroolita HTTP. Igaüks, kes pääseb koduvõrgus veebiliideseni,
 
 Raam säilitab JPEG-faili ja salvestab fookusala sama foto JSON-faili väljale `crop`. Samas asendis näidatakse tervet pilti. Pööramine, slaidiesitus ja galerii sirvimine ei tee uusi OpenAI päringuid. Salvestatud fookus säilib ka foto pealkirja või lemmikumärke muutmisel.
 
+Uue foto analüüs valib ühe fookuspunkti, eelistades nägu või looma pead. Teises asendis jääb foto pikast küljest nähtavale 36%. Varasematel fotodel kasutatakse salvestatud ala keskpunkti.
+
+Ava **Foto andmed → Muuda fookust**. Puuduta olulist kohta või lohista heledat ala ja vali **Salvesta**. Selle foto automaatse lõike saad taastada valikuga **Taasta automaatne**. Kui foto on parajasti raamil kärbituna, värskendatakse ekraani pärast salvestamist. Käsitsi valitud lõige säilib ka uue kirjelduse loomisel ja selle muutmine ei kasuta OpenAI-d.
+
 Varasemate fotode jaoks näitab `python3 tools/describe.py photopainter.local --crop-only` puuduva AI-kadreeringuga fotode arvu. Lisa `--apply`, et saata iga sellise aktiivse foto pisikoopia korra tasulisse analüüsi. Pealkirjad, märksõnad ja lemmikumärked säilivad. Prügikasti ei töödelda.
 
 ## GitHubi väljalasked

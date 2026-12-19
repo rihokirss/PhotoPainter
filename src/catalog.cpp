@@ -29,9 +29,9 @@ bool PhotoDetails::parse(const char *json, size_t length, const bool *visionWide
         return false;
     // Manual edits cannot set or invalidate the frame's crop.
     if (!visionWide) return true;
-    const auto lo = doc[*visionWide ? "left" : "top"], hi = doc[*visionWide ? "right" : "bottom"];
-    if (!lo.is<int>() || !hi.is<int>()) return false;
-    crop = SmartCrop::subject(lo.as<int>(), hi.as<int>(), *visionWide);
+    const auto point = doc[*visionWide ? "x" : "y"];
+    if (!point.is<int>()) return false;
+    crop = SmartCrop::point(point.as<int>(), *visionWide);
     return crop.valid();
 }
 
@@ -46,6 +46,7 @@ void PhotoDetails::write(JsonObject row) const {
         box["span"] = crop.span;
         box["wide"] = crop.wide;
         box["ai"] = crop.ai;
+        if (SmartCrop::validStart(crop.manual)) box["manual"] = crop.manual;
     }
 }
 
@@ -64,6 +65,8 @@ PhotoDetails Catalog::get(uint32_t id) const {
         fields.favorite = doc["favorite"] | false;
         JsonObjectConst box = doc["crop"];
         SmartCrop crop{box["start"] | -1, box["span"] | 0, box["wide"] | false, box["ai"] | false};
+        const int manual = box["manual"] | -1;
+        if (SmartCrop::validStart(manual)) crop.manual = manual;
         if (crop.valid() && box["wide"].is<bool>()) fields.crop = crop;
     }
     return fields;

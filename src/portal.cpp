@@ -215,6 +215,27 @@ esp_err_t post(httpd_req_t *req) {
         busy = false;
         return fail(req, "400 Bad Request", why);
     };
+    if (!strncmp(req->uri, "/api/focus?", 11)) {
+        uint32_t id;
+        char query[40], value[5];
+        if (!parseId(req, id) || !id || httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+            httpd_query_key_value(query, "start", value, sizeof(value)) != ESP_OK || !value[0] ||
+            (strcmp(value, "auto") && strspn(value, "0123456789") != strlen(value)))
+            return reject("Vigane fookuspunkt");
+        const int start = !strcmp(value, "auto") ? -1 : atoi(value);
+        bool redraw = false;
+        if (!images->setFocus(id, start, redraw)) return reject("Fookust ei saanud salvestada");
+        lastActivity = millis();
+        galleryChanged = true;
+        if (redraw) {
+            job = {Action::Show, id};
+            if (xQueueSend(commands, &job, 0) != pdTRUE)
+                return reject("Fookus salvestati, kuid ekraan ei uuenenud");
+            httpd_resp_set_status(req, "202 Accepted");
+        } else
+            busy = false;
+        return httpd_resp_sendstr(req, "OK");
+    }
     if (!strncmp(req->uri, "/api/details?", 13)) {
         uint32_t id;
         char json[1537];
@@ -404,6 +425,7 @@ bool startPortal(Gallery &gallery, bool setup) {
                                   {"/api/orientation", HTTP_POST, post},
                                   {"/api/slides", HTTP_POST, post},
                                   {"/api/catalog", HTTP_GET, catalogPage},
+                                  {"/api/focus", HTTP_POST, post},
                                   {"/api/details", HTTP_POST, post},
                                   {"/api/crop", HTTP_POST, post},
                                   {"/api/describe", HTTP_POST, post},

@@ -565,6 +565,7 @@
     <dialog id="preview">
       <h2>Foto andmed</h2>
       <img id="previewPhoto" alt="Valitud foto" />
+      <button id="focusEdit" class="plain" hidden>Muuda fookust</button>
       <section id="photoDetails">
         <div class="row"><label for="title">Pealkiri</label><small id="source"></small></div>
         <input class="detail" id="title" maxlength="80" placeholder="Lisa pealkiri" />
@@ -584,6 +585,24 @@
         ><button class="primary" id="show">Saada raamile</button>
       </div>
     </dialog>
+    <dialog id="focusDialog" aria-labelledby="focusTitle">
+      <h2 id="focusTitle">Muuda fookust</h2>
+      <p>Puuduta foto olulist kohta või lohista heledat ala. Tumedad servad jäävad kaadrist välja.</p>
+      <div id="focusImage">
+        <img id="focusOriginal" alt="Originaalfoto" draggable="false" />
+        <div id="focusWindow"></div>
+      </div>
+      <div class="row">
+        <label id="focusFormat" for="focusOffset"></label>
+        <button class="plain" id="focusAuto">Taasta automaatne</button>
+      </div>
+      <input type="range" min="0" max="512" step="1" id="focusOffset" />
+      <small id="focusNote" role="status"></small>
+      <div class="actions">
+        <button id="focusCancel">Loobu</button>
+        <button class="primary" id="focusSave">Salvesta</button>
+      </div>
+    </dialog>
     <dialog id="confirm">
       <h2>Tõstan prügikasti?</h2>
       <p id="question"></p>
@@ -598,6 +617,7 @@
     <script src="wifi.js"></script>
     <script src="settings.js"></script>
     <script src="gallery.js"></script>
+    <script src="focus.js"></script>
     <script src="editor.js"></script>
     <script>
       locks();

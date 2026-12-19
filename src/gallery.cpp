@@ -139,6 +139,19 @@ bool Gallery::purgeExpired() {
     return changed;
 }
 
+bool Gallery::setFocus(uint32_t id, int start, bool &redraw) {
+    std::lock_guard<std::mutex> guard(dataLock);
+    if (!exists(id) || (start != -1 && !SmartCrop::validStart(start))) return false;
+    auto row = catalog.get(id);
+    if (!row.crop.valid()) return false;
+    redraw = current == id && !room.valid && landscape != row.crop.wide;
+    if (row.crop.manual == start) return true;
+    row.crop.manual = start;
+    if (!catalog.save(id, row)) return false;
+    ++version;
+    return true;
+}
+
 bool Gallery::favorite(uint32_t id, bool value) {
     std::lock_guard<std::mutex> guard(dataLock);
     if (!exists(id)) return false;
@@ -410,6 +423,7 @@ bool Gallery::describe(uint32_t id, const PhotoDetails &details) {
     const auto old = catalog.get(id);
     merged.favorite = old.favorite;
     if (!merged.crop.valid()) merged.crop = old.crop;
+    if (merged.crop.wide == old.crop.wide) merged.crop.manual = old.crop.manual;
     if (!catalog.save(id, merged)) return false;
     ++version;
     return true;

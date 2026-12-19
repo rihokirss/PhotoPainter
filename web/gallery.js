@@ -82,6 +82,9 @@ function stageId() {
 // Keep JPEG downloads and gallery thumbnails on the unmodified source.
 const framePreviews = new Map();
 const previewTargets = new WeakMap();
+function autoStart(box) {
+  return box.start + Math.floor((box.span - 288) / 2);
+}
 function framedPhoto(target, id, wide) {
   const box = details.get(id)?.crop;
   const source = id ? imgUrl(id) : '';
@@ -92,7 +95,8 @@ function framedPhoto(target, id, wide) {
     box.span <= 800 &&
     box.start >= 0 &&
     box.start + box.span <= 800;
-  const token = crop ? [id, wide, box.start, box.span].join('/') : source;
+  const start = crop ? (box.manual ?? autoStart(box)) : 0;
+  const token = crop ? [id, wide, start].join('/') : source;
   if (previewTargets.get(target) === token && (target.tagName !== 'IMG' || target.hasAttribute('src')))
     return;
   previewTargets.set(target, token);
@@ -115,7 +119,6 @@ function framedPhoto(target, id, wide) {
           canvas.width = wide ? 800 : 480;
           canvas.height = wide ? 480 : 800;
           const ctx = canvas.getContext('2d');
-          const start = box.start + Math.floor((box.span - 288) / 2);
           const scale = (wide ? image.naturalHeight : image.naturalWidth) / 800;
           ctx.drawImage(
             image,
@@ -195,6 +198,9 @@ function fillDetails(id, refreshing = false) {
 }
 function lockDetails(lock) {
   const have = details.has(previewId);
+  $('focusEdit').hidden = !details.get(previewId)?.crop;
+  $('focusEdit').disabled = lock || editing;
+  if ($('focusDialog').open) lockFocus(lock || !have);
   $('editSave').disabled = lock || !have || !editing;
   $('hint').disabled = !$('title').value.trim() && !$('tags').value.trim();
   $('describe').disabled = lock || !have || editing || !latest?.aiReady;

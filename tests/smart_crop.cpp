@@ -3,27 +3,26 @@
 #include <vector>
 
 int main() {
-    assert(!SmartCrop::subject(-1, 200, false).valid());
-    assert(!SmartCrop::subject(100, 100, true).valid());
-    assert(!SmartCrop::subject(0, 1001, true).valid());
+    assert(!SmartCrop::point(-1, false).valid() && !SmartCrop::point(1001, true).valid());
     for (bool wide : {false, true}) {
-        for (int lo = 0; lo < 1000; lo += 5) {
-            for (int hi = lo + 1; hi <= 1000; hi += 7) {
-                auto crop = SmartCrop::subject(lo, hi, wide);
-                assert(crop.valid() && crop.ai && crop.wide == wide);
-                assert(crop.start * 1000 <= lo * 800);
-                assert((crop.start + crop.span) * 1000 >= hi * 800);
-                assert(crop.focusStart() >= 0 && crop.focusStart() + SmartCrop::window <= 800);
-                const int center = crop.start * 2 + crop.span;
-                const int viewCenter = crop.focusStart() * 2 + SmartCrop::window;
-                assert(center == viewCenter || center == viewCenter + 1);
-            }
+        for (int coordinate = 0; coordinate <= 1000; ++coordinate) {
+            auto crop = SmartCrop::point(coordinate, wide);
+            assert(crop.valid() && crop.ai && crop.wide == wide && crop.span == 288);
+            const int center = (coordinate * 800 + 500) / 1000;
+            assert(crop.focusStart() == std::max(0, std::min(512, center - 144)));
         }
-        auto top = SmartCrop::subject(15, 235, wide), bottom = SmartCrop::subject(800, 990, wide);
-        assert(top.focusStart() == 0);
-        assert(bottom.focusStart() == 512);
-        assert(SmartCrop::subject(20, 980, wide).focusStart() == 256);
-        assert(SmartCrop(106, 642, wide, true).focusStart() == 283);
+        auto bottom = SmartCrop::point(999, wide);
+        assert(SmartCrop::point(270, wide).focusStart() == 72);
+        auto legacy = SmartCrop(106, 642, wide, true);
+        assert(legacy.focusStart() == 283);
+        for (int start : {0, 72, 512}) {
+            legacy.manual = start;
+            assert(legacy.focusStart() == start);
+        }
+        for (int start : {-1, 513}) {
+            legacy.manual = start;
+            assert(legacy.focusStart() == 283);
+        }
         assert(SmartCrop(106, 643, wide, true).focusStart() == 283);
         std::vector<uint8_t> rgb(800 * 480 * 3, 0), dest(rgb.size());
         assert(SmartCrop::local(rgb.data(), wide).span == 800);

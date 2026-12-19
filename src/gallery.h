@@ -24,6 +24,7 @@ class Gallery {
     size_t trashCount() const;
     void listTrash(JsonArray ids, uint32_t before) const;
     uint32_t removedAt(uint32_t id) const;
+    bool setFocus(uint32_t id, int start, bool &redraw);
     bool favorite(uint32_t id, bool value);
     bool canReplace() const;
     size_t list(JsonArray ids, uint32_t before = UINT32_MAX) const;

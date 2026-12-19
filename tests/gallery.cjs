@@ -179,6 +179,11 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
             ),
           );
           rows.sort((a, b) => b.id - a.id);
+        } else if (path === '/api/focus') {
+          const box = rows.find((v) => v.id === id).crop;
+          const start = u.searchParams.get('start');
+          if (start === 'auto') delete box.manual;
+          else box.manual = Number(start);
         } else if (path === '/api/details') {
           const row = rows.find((v) => v.id === id);
           Object.assign(row, JSON.parse(r.request().postData()), { ai: false });
@@ -342,6 +347,35 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     );
     const size = await p.locator('#current').boundingBox();
     assert(Math.abs(size.width / size.height - 5 / 3) < 0.02);
+    await p.click('#details');
+    await p.click('#focusEdit');
+    assert.equal(await p.inputValue('#focusOffset'), '283');
+    const original = await p.locator('#focusImage').boundingBox();
+    const x = original.x + original.width / 2;
+    const y = original.y + original.height * 0.27;
+    await p.mouse.click(x, y);
+    assert(Math.abs(Number(await p.inputValue('#focusOffset')) - 72) <= 1);
+    await p.mouse.move(x, y + 15);
+    await p.mouse.down();
+    await p.mouse.move(x, y + 15 + original.height * 0.1, { steps: 5 });
+    await p.mouse.up();
+    assert(Math.abs(Number(await p.inputValue('#focusOffset')) - 152) <= 2);
+    await p.click('#focusCancel');
+    assert.equal(posts.at(-1), '/api/orientation');
+    await p.click('#focusEdit');
+    assert.equal(await p.inputValue('#focusOffset'), '283');
+    await p.mouse.click(x, y);
+    if (process.env.PP_SCREENSHOTS) await p.locator('#focusDialog').screenshot({ path: '/tmp/pp-focus.png' });
+    await p.click('#focusSave');
+    await p.waitForFunction(() => !pending && details.get(latest.id).crop.manual != null);
+    assert.equal(posts.at(-1), '/api/focus');
+    assert(Math.abs(currentRow.crop.manual - 72) <= 1);
+    await p.click('#details');
+    await p.click('#focusEdit');
+    await p.click('#focusAuto');
+    assert.equal(await p.inputValue('#focusOffset'), '283');
+    await p.click('#focusSave');
+    await p.waitForFunction(() => !pending && details.get(latest.id).crop.manual == null);
     await p.evaluate(async () => {
       const c = document.createElement('canvas');
       const file = await new Promise((r) => c.toBlob(r));
@@ -352,7 +386,13 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.click('#frameOptions');
     await p.click('#portrait');
     await p.waitForFunction(() => !pending && !latest.wide);
-    assert.deepEqual(posts.slice(-3), ['/api/slides', '/api/orientation', '/api/orientation']);
+    assert.deepEqual(posts.slice(-5), [
+      '/api/slides',
+      '/api/orientation',
+      '/api/focus',
+      '/api/focus',
+      '/api/orientation',
+    ]);
     status.timeReady = false;
     await p.evaluate(() => refresh());
     await p.click('#details');

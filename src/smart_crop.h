@@ -15,16 +15,15 @@ struct SmartCrop {
 
     static constexpr int window = 288; // 480 × 288 has the panel aspect ratio.
     bool valid() const { return start >= 0 && span >= window && span <= 800 && start <= 800 - span; }
-    // Keep the stored subject bounds intact. A valid interval contains
-    // the entire window, even for a subject at either edge.
-    int focusStart() const { return start + (span - window) / 2; }
+    // A manual window overrides, but never replaces, the automatic choice.
+    int manual = -1;
+    static bool validStart(int value) { return value >= 0 && value <= 800 - window; }
+    int focusStart() const { return validStart(manual) ? manual : start + (span - window) / 2; }
 
-    static SmartCrop subject(int low, int high, bool wide) {
-        if (low < 0 || high > 1000 || high <= low) return {};
-        const int first = std::max(0, low * 800 / 1000 - 16);
-        const int last = std::min(800, (high * 800 + 999) / 1000 + 16);
-        const int span = std::max(288, last - first);
-        return {std::max(0, std::min(800 - span, (first + last - span) / 2)), span, wide, true};
+    static SmartCrop point(int coordinate, bool wide) {
+        if (coordinate < 0 || coordinate > 1000) return {};
+        const int center = (coordinate * 800 + 500) / 1000;
+        return {std::max(0, std::min(800 - window, center - window / 2)), window, wide, true};
     }
 
     // Offline fallback. Prefer broad regions of detail over isolated edges.
