@@ -273,7 +273,7 @@ function preset(values) {
   changeLight();
 }
 $('light').onclick = () => {
-  $('sample').src = imgUrl(latest.id);
+  framedPhoto($('sample'), latest.id, latest.wide);
   $('sample').style.transform = $('current').style.transform;
   preset(latest);
   $('toneDialog').showModal();

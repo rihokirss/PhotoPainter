@@ -121,6 +121,7 @@
   display: none;
 }
 #slides,
+#lightMode,
 #roomMode,
 #newKey,
 #networkForm input {
@@ -381,4 +382,33 @@
 #nameHint, #releaseState:not(:empty) {
   display: block;
   margin-top: 10px;
+}
+#devicePrefs .lamp {
+  display: block;
+  margin: 8px 0;
+  padding-left: 16px;
+  position: relative;
+}
+.lamp::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.4em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #21865e;
+}
+.lamp.red::before {
+  background: #c33b43;
+}
+#lightResult {
+  display: block;
+  margin-top: 8px;
+}
+
+#lightMode {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px;
 }

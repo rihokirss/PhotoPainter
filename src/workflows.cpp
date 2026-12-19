@@ -5,21 +5,26 @@
 #include "vision.h"
 #include "trash.h"
 
-const char *Frame::describeMissing(uint32_t id) {
+const char *Frame::describeMissing(uint32_t id, bool cropOnly) {
     if (!gallery.exists(id)) return "Fotot ei leitud";
-    if (!gallery.details(id).empty()) return nullptr;
+    auto old = gallery.details(id);
+    if (cropOnly ? old.crop.ai : !old.empty()) return nullptr;
     if (!WiFi.isConnected() || !clockReady() || apiKey.isEmpty())
         return "Kirjeldamiseks puudub ühendus või API võti";
     const uint8_t *jpeg;
     size_t size;
     if (!gallery.read(id, jpeg, size)) return "Fotot ei saanud lugeda";
-    setState("Kirjeldan fotot");
+    setState(cropOnly ? "Valin foto kadreeringut" : "Kirjeldan fotot");
     WiFi.setSleep(false);
     PhotoDetails details;
     const auto error = describePhoto(apiKey, jpeg, size, details);
     WiFi.setSleep(true);
     gallery.release(jpeg);
     if (error) return error;
+    if (cropOnly) {
+        old.crop = details.crop;
+        details = old;
+    }
     if (!gallery.describe(id, details)) return "Kirjeldust ei saanud salvestada";
     return nullptr;
 }
@@ -27,6 +32,23 @@ const char *Frame::describeMissing(uint32_t id) {
 void Frame::showJob(Job job) {
     if (job.action == Action::SetKey || job.action == Action::CheckKey || job.action == Action::RemoveKey)
         return changeKey(job);
+    if (job.action == Action::LightMode) {
+        if (!prefs.putBool("quietLights", job.id != 0))
+            return finish("Märgutulede seadet ei saanud salvestada");
+        quietLights = job.id != 0;
+        return finish();
+    }
+    if (job.action == Action::TestLights) {
+        setState("Märgutulede test · roheline");
+        digitalWrite(greenPin, LOW);
+        delay(2000);
+        digitalWrite(greenPin, HIGH);
+        setState("Märgutulede test · punane");
+        digitalWrite(redPin, LOW);
+        delay(2000);
+        digitalWrite(redPin, HIGH);
+        return finish();
+    }
     if (job.action == Action::CheckRelease) return checkRelease();
     if (job.action == Action::LocalName) {
         const String next(reinterpret_cast<const char *>(job.payload));
@@ -58,7 +80,8 @@ void Frame::showJob(Job job) {
         autoDescribe = job.id != 0;
         return finish();
     }
-    if (job.action == Action::Describe) return finish(describeMissing(job.id));
+    if (job.action == Action::Describe || job.action == Action::Crop)
+        return finish(describeMissing(job.id, job.action == Action::Crop));
     if (job.action == Action::Generate) {
         String prompt(reinterpret_cast<const char *>(job.payload));
         free(job.payload);
@@ -197,7 +220,7 @@ void Frame::createImage(const String &prompt) {
         return finish("Päringut ei saanud alustada");
     }
     setState("Loon pilti");
-    auto timer = xTimerCreate("green", pdMS_TO_TICKS(380), pdTRUE, nullptr, blink);
+    auto timer = quietLights ? nullptr : xTimerCreate("green", pdMS_TO_TICKS(380), pdTRUE, nullptr, blink);
     if (timer) xTimerStart(timer, portMAX_DELAY);
     int status = 0;
     size_t size = generate(apiKey, prompt, jpeg, status, gallery.isWide());

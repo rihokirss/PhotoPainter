@@ -65,7 +65,7 @@ class Gallery {
     bool landscape = false;
     std::vector<uint32_t> photos;
     std::map<uint32_t, uint32_t> removed;
-    bool prepare(const uint8_t *jpeg, size_t length);
+    bool prepare(const uint8_t *jpeg, size_t length, uint32_t id, bool wide, SmartCrop *initial = nullptr);
     bool unchanged() const;
     enum class Update { Normal, Orientation };
     bool refresh(uint32_t id, bool rotate, const RoomSample *sample = nullptr,

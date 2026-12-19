@@ -9,6 +9,7 @@ struct Decoder {
     uint8_t *rgb;
     bool dimensionsOk;
     int width, height;
+    int left, top, regionWidth, regionHeight;
 };
 
 // Only baseline JPEGs in the supported sizes in either orientation reach the decoder.
@@ -56,8 +57,14 @@ bool readBlock(void *context, uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
     }
     if (!decoder.dimensionsOk) return false;
     if (x + w > decoder.width || y + h > decoder.height) return false;
-    for (int line = 0; line < h; ++line) {
-        memcpy(decoder.rgb + ((y + line) * decoder.width + x) * 3, block + line * w * 3, w * 3);
+    const int stride = decoder.regionWidth ? decoder.regionWidth : decoder.width;
+    const int first = std::max(int(x), decoder.left);
+    const int last = std::min(int(x + w), decoder.left + stride);
+    if (first >= last) return true;
+    const int bottom = decoder.regionHeight ? decoder.top + decoder.regionHeight : decoder.height;
+    for (int line = std::max(int(y), decoder.top); line < std::min(int(y + h), bottom); ++line) {
+        memcpy(decoder.rgb + ((line - decoder.top) * stride + first - decoder.left) * 3,
+               block + ((line - y) * w + first - x) * 3, (last - first) * 3);
     }
     return true;
 }
@@ -158,40 +165,85 @@ void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     memset(frame, 0x11, top * height / 2);
     memset(frame + (top + h) * height / 2, 0x11, top * height / 2);
 }
+bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, PhotoTone tone) {
+    const int extent = crop.extent();
+    const int w = crop.wide ? 480 : extent, h = crop.wide ? extent : 480;
+    const bool region = decoder.regionWidth != 0;
+    const int stride = region ? decoder.regionWidth : decoder.width;
+    const int width = region ? decoder.regionWidth : (crop.wide ? crop.span : 480);
+    const int height = region ? decoder.regionHeight : (crop.wide ? 480 : crop.span);
+    const int offset = region ? 0 : crop.start * (crop.wide ? 1 : stride);
+    auto rgb = static_cast<uint8_t *>(ps_malloc(w * h * 3));
+    if (!rgb) return false;
+    resampleCrop(decoder.rgb + 3 * offset, stride, width, height, rgb, w, h);
+    applyTone(rgb, w * h, tone);
+    dither(rgb, frame, w, h);
+    free(rgb);
+    const int margin = (800 - extent) / 2;
+    if (margin && crop.wide) {
+        const int border = margin * w / 2;
+        memmove(frame + border, frame, w * h / 2);
+        memset(frame, 0x11, border);
+        memset(frame + panel::frameSize - border, 0x11, border);
+    } else if (margin) {
+        for (int y = h - 1; y >= 0; --y) {
+            auto row = frame + y * 400;
+            memmove(row + margin / 2, frame + y * w / 2, w / 2);
+            memset(row, 0x11, margin / 2);
+            memset(row + (w + margin) / 2, 0x11, margin / 2);
+        }
+    }
+    return true;
+}
 } // namespace
 
 bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone tone, bool wide,
-                 bool *sourceWide) {
+                 bool *sourceWide, SmartCrop *crop) {
     if (!tone.valid() || !jpeg || !frame || size < 4 || size > maxPhoto || jpeg[0] != 255 || jpeg[1] != 216)
         return false;
     jpg_scale_t scale;
     bool nativeWide;
     if (!jpegScale(jpeg, size, scale, nativeWide)) return false;
     if (sourceWide) *sourceWide = nativeWide;
-    Decoder decoder{jpeg,
-                    size,
-                    static_cast<uint8_t *>(ps_malloc(panel::frameSize * 6)),
-                    false,
-                    nativeWide ? panel::height : panel::width,
-                    nativeWide ? panel::width : panel::height};
+    const bool opposite = nativeWide != wide;
+    const bool cached = crop && crop->valid() && crop->wide == nativeWide;
+    Decoder decoder{jpeg, size, nullptr, false, nativeWide ? 800 : 480, nativeWide ? 480 : 800};
+    // For a tight AI crop retain native 2x detail without allocating a full
+    // 1600x960 RGB buffer. Fall back to the half-scale path if PSRAM is tight.
+    if (opposite && cached && scale == JPG_SCALE_2X && crop->span < 480) {
+        decoder.rgb = static_cast<uint8_t *>(ps_malloc(960 * crop->span * 2 * 3));
+        if (decoder.rgb) {
+            scale = JPG_SCALE_NONE;
+            decoder.width *= 2;
+            decoder.height *= 2;
+            decoder.left = nativeWide ? crop->start * 2 : 0;
+            decoder.top = nativeWide ? 0 : crop->start * 2;
+            decoder.regionWidth = nativeWide ? crop->span * 2 : 960;
+            decoder.regionHeight = nativeWide ? 960 : crop->span * 2;
+        }
+    }
+    if (!decoder.rgb) decoder.rgb = static_cast<uint8_t *>(ps_malloc(panel::frameSize * 6));
     if (!decoder.rgb) return false;
-    const bool ok =
-        esp_jpg_decode(size, scale, readJpeg, readBlock, &decoder) == ESP_OK && decoder.dimensionsOk;
+    bool ok = esp_jpg_decode(size, scale, readJpeg, readBlock, &decoder) == ESP_OK && decoder.dimensionsOk;
     if (ok) {
-        applyTone(decoder.rgb, panel::width * panel::height, tone);
-        if (nativeWide == wide)
-            dither(decoder.rgb, frame, decoder.width, decoder.height);
-        else
-            fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
+        if (crop && !cached) *crop = SmartCrop::local(decoder.rgb, nativeWide);
+        if (opposite && crop)
+            ok = drawCrop(decoder, *crop, frame, tone);
+        else {
+            applyTone(decoder.rgb, panel::width * panel::height, tone);
+            if (opposite)
+                fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
+            else
+                dither(decoder.rgb, frame, decoder.width, decoder.height);
+        }
     }
     free(decoder.rgb);
     return ok;
 }
 
-uint8_t *makeThumbnail(const uint8_t *jpeg, size_t size, size_t &written) {
+uint8_t *makeThumbnail(const uint8_t *jpeg, size_t size, size_t &written, bool &wide) {
     written = 0;
     jpg_scale_t scale;
-    bool wide;
     if (!jpeg || size < 4 || !jpegScale(jpeg, size, scale, wide)) return nullptr;
     const int width = (wide ? panel::height : panel::width) / 2,
               height = (wide ? panel::width : panel::height) / 2;

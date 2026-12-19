@@ -16,6 +16,8 @@ enum class Action {
     ScanWifi,
     LocalName,
     CheckRelease,
+    LightMode,
+    TestLights,
     ForgetWifi,
     JoinSaved,
     SetKey,
@@ -23,6 +25,7 @@ enum class Action {
     CheckKey,
     Brightness,
     Describe,
+    Crop,
     AutoDescribe,
     TrashCurrent
 };

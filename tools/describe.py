@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fill in missing PhotoPainter descriptions, without overwriting user edits."""
+"""Fill in missing PhotoPainter descriptions or smart crops, preserving user edits."""
 import argparse
 import json
 import time
@@ -34,26 +34,33 @@ def catalog():
 
 def run():
     idle()
-    missing = [row["id"] for row in catalog() if not row["title"] and not row["tags"]]
-    print(f"{len(missing)} photos without descriptions.", flush=True)
+    def needs_work(row):
+        if args.crop_only:
+            return not row.get("crop", {}).get("ai")
+        return not row["title"] and not row["tags"]
+
+    action = "crop" if args.crop_only else "describe"
+    missing = [row["id"] for row in catalog() if needs_work(row)]
+    print(f"{len(missing)} photos pending ({action}).", flush=True)
     if not args.apply:
         print("Use --apply to send thumbnails to OpenAI (paid).")
         return
     for photo in missing:
         idle()
-        request(f"/api/describe?id={photo}", True)
+        request(f"/api/{action}?id={photo}", True)
         time.sleep(0.65)
         status = idle()
         if status["error"]:
             raise SystemExit(f"Photo {photo}: {status['state']}")
-        if not any(row["id"] == photo and (row["title"] or row["tags"]) for row in catalog()):
-            raise SystemExit(f"Photo {photo}: description not confirmed")
+        if not any(row["id"] == photo and not needs_work(row) for row in catalog()):
+            raise SystemExit(f"Photo {photo}: {action} not confirmed")
         print(f"Photo {photo} ready.", flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", nargs="?", default="photopainter.local")
+    parser.add_argument("--crop-only", action="store_true", help="add AI crops, leaving all captions as-is")
     parser.add_argument("--apply", action="store_true", help="enable paid image analysis")
     args = parser.parse_args()
     base = "http://" + args.host

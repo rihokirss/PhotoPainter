@@ -30,12 +30,15 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlsplit(self.path)
-        if self.headers.get("X-Painter") != "1" or url.path != "/api/describe":
+        if self.headers.get("X-Painter") != "1" or url.path not in ("/api/describe", "/api/crop"):
             return self.send_error(403)
         index = int(parse_qs(url.query)["id"][0])
         self.server.calls.append(index)
         row = next(row for row in self.server.photos if row["id"] == index)
-        row.update(title="Talvine mets", tags="kuusk, lumi")
+        if url.path == "/api/crop":
+            row.update(crop={"ai": True})
+        else:
+            row.update(title="Talvine mets", tags="kuusk, lumi")
         self.send_response(202)
         self.end_headers()
 
@@ -57,6 +60,12 @@ class Backfill(unittest.TestCase):
                 for _ in range(2):
                     subprocess.run(cmd + ["--apply"], check=True, capture_output=True, timeout=10)
                     self.assertEqual(server.calls, [1])
+                for row in server.photos:
+                    row["crop"] = {"ai": row["id"] != 3}
+                for _ in range(2):
+                    subprocess.run(cmd + ["--crop-only", "--apply"], check=True, capture_output=True, timeout=10)
+                    self.assertEqual(server.calls, [1, 3])
+                self.assertEqual(server.photos[-3]["title"], "Käsitsi")
             finally:
                 server.shutdown()
                 thread.join()

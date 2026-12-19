@@ -67,6 +67,7 @@ void Frame::updateStatus() {
     status["wake"] = boardWakeReason();
     status["busy"] = busy.load();
     status["error"] = failed;
+    status["quietLights"] = quietLights;
     status["id"] = gallery.selected();
     status["firmware"] = release::identity;
     status["lastCheck"] = lastCheck;
@@ -146,6 +147,7 @@ void Frame::updateStatus() {
 void Frame::setState(const char *message, bool error) {
     state = message;
     failed = error;
+    if (failed) errorSince = millis();
     digitalWrite(redPin, failed ? LOW : HIGH);
     Serial.println(message);
     updateStatus();
@@ -163,6 +165,7 @@ void Frame::setup() {
     delay(1000);
     boardBegin();
     prefs.begin("painter");
+    quietLights = prefs.getBool("quietLights", false);
     lastCheck = prefs.getUInt("lastCheck", 0);
     localName = prefs.getString("localName", "raam");
     if (!validLocalName(localName.c_str())) localName = "raam";
@@ -310,6 +313,7 @@ void Frame::loop() {
     serialControl();
     static uint32_t lastSensors, lastReconnect;
     const auto now = millis();
+    if (failed && quietLights && now - errorSince >= 3000 && !digitalRead(redPin)) digitalWrite(redPin, HIGH);
     static uint32_t mdnsAttempt;
     if (WiFi.isConnected() != online ||
         (online && advertisedIP != uint32_t(WiFi.localIP()) && now - mdnsAttempt >= 10000)) {

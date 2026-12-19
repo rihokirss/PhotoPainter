@@ -299,7 +299,7 @@
                 ><svg><use href="#check" /></svg>
               </button>
             </div>
-            <small>Valik määrab ka AI-piltide ja üleslaaditavate fotode kuju.</small>
+            <small>Raam kadreerib foto automaatselt. Kui põhiobjekt vajab rohkem ruumi, jäävad servad valgeks. Originaal säilib.</small>
             <div class="prefBlock">
               <div class="row">
                 <label for="slides">Pildi vahetus</label>
@@ -354,6 +354,20 @@
             </details>
           </section>
           <section id="devicePrefs" hidden>
+            <div class="keyCard">
+              <div class="row">
+                <h3><label for="lightMode">Märgutuled</label></h3>
+                <select id="lightMode" disabled>
+                  <option value="0">Tavaline</option>
+                  <option value="1">Vaikne</option>
+                </select>
+              </div>
+              <small class="lamp green">Roheline põleb, kui mikrofon on aktiivne.</small>
+              <small class="lamp red" id="redHint"></small>
+              <small id="blinkHint"></small>
+              <div class="keyButtons"><button id="testLights" disabled>Testi tulesid</button></div>
+              <small id="lightResult" role="status">Esmalt roheline, siis punane. Kumbki põleb 2 sekundit.</small>
+            </div>
             <form class="keyCard" id="localForm">
               <h3><label for="localName">Raami aadress</label></h3>
               <div class="keyButtons localAddress">
@@ -413,10 +427,10 @@
             </div>
             <h3>Fotode kirjeldamine</h3>
             <label class="auto"
-              >Kirjelda uusi fotosid automaatselt<input type="checkbox" id="autoDescribe"
+              >Kirjelda ja kadreeri uusi fotosid AI-ga<input type="checkbox" id="autoDescribe"
             /></label>
             <small
-              >Raam saadab OpenAI-le foto vähendatud koopia. Iga analüüs on tasuline. Pealkirja ja märksõnu
+              >Raam saadab OpenAI-le vähendatud foto. Üks tasuline analüüs annab kirjelduse ja kadreeringu. Ilma AI-ta valib raam lõike kohapeal. Pealkirja ja märksõnu
               saad ise tasuta muuta.</small
             >
             <div class="prefBlock">

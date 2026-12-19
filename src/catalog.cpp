@@ -22,10 +22,17 @@ bool readFields(JsonObjectConst row, PhotoDetails &out) {
 }
 } // namespace
 
-bool PhotoDetails::parse(const char *json, size_t length) {
+bool PhotoDetails::parse(const char *json, size_t length, const bool *visionWide) {
     StaticJsonDocument<1536> doc;
-    return !deserializeJson(doc, json, length, DeserializationOption::NestingLimit(2)) &&
-           readFields(doc.as<JsonObjectConst>(), *this);
+    if (deserializeJson(doc, json, length, DeserializationOption::NestingLimit(2)) ||
+        !readFields(doc.as<JsonObjectConst>(), *this))
+        return false;
+    // Manual edits cannot set or invalidate the frame's crop.
+    if (!visionWide) return true;
+    const auto lo = doc[*visionWide ? "left" : "top"], hi = doc[*visionWide ? "right" : "bottom"];
+    if (!lo.is<int>() || !hi.is<int>()) return false;
+    crop = SmartCrop::subject(lo.as<int>(), hi.as<int>(), *visionWide);
+    return crop.valid();
 }
 
 void PhotoDetails::write(JsonObject row) const {
@@ -33,6 +40,13 @@ void PhotoDetails::write(JsonObject row) const {
     row["tags"] = tags;
     row["ai"] = fromAI;
     row["favorite"] = favorite;
+    if (crop.valid()) {
+        auto box = row.createNestedObject("crop");
+        box["start"] = crop.start;
+        box["span"] = crop.span;
+        box["wide"] = crop.wide;
+        box["ai"] = crop.ai;
+    }
 }
 
 PhotoDetails Catalog::get(uint32_t id) const {
@@ -48,6 +62,9 @@ PhotoDetails Catalog::get(uint32_t id) const {
         readFields(doc.as<JsonObjectConst>(), fields)) {
         fields.fromAI = doc["ai"] | false;
         fields.favorite = doc["favorite"] | false;
+        JsonObjectConst box = doc["crop"];
+        SmartCrop crop{box["start"] | -1, box["span"] | 0, box["wide"] | false, box["ai"] | false};
+        if (crop.valid() && box["wide"].is<bool>()) fields.crop = crop;
     }
     return fields;
 }

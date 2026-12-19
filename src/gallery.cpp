@@ -69,7 +69,7 @@ void Gallery::begin(Preferences &prefs) {
             const uint8_t *jpeg;
             size_t size;
             if (read(current, jpeg, size)) {
-                known = prepare(jpeg, size);
+                known = prepare(jpeg, size, current, landscape);
                 release(jpeg);
                 if (known) {
                     memcpy(displayed, candidate, sizeof(displayed));
@@ -262,11 +262,12 @@ bool Gallery::orient(bool wide) {
         const uint8_t *jpeg;
         size_t size;
         if (!read(current, jpeg, size)) return false;
-        const bool ok = renderPhoto(jpeg, size, frame, colors, wide);
+        const bool ok = prepare(jpeg, size, current, wide);
         release(jpeg);
         if (!ok) return false;
     }
-    return hashFrame() && refresh(current, false, sample.valid ? &sample : nullptr, Update::Orientation);
+    return (!sample.valid || hashFrame()) &&
+           refresh(current, false, sample.valid ? &sample : nullptr, Update::Orientation);
 }
 
 bool Gallery::read(uint32_t id, const uint8_t *&data, size_t &length) const {
@@ -290,9 +291,13 @@ void Gallery::release(const uint8_t *data) const {
     free(const_cast<uint8_t *>(data));
 }
 
-bool Gallery::prepare(const uint8_t *jpeg, size_t length) {
-    // Compare the actual six-colour pixels, independent of JPEG metadata.
-    return renderPhoto(jpeg, length, frame, colors, landscape) && hashFrame();
+bool Gallery::prepare(const uint8_t *jpeg, size_t length, uint32_t id, bool wide, SmartCrop *initial) {
+    auto info = id ? catalog.get(id) : PhotoDetails{};
+    const bool cached = info.crop.valid();
+    if (!renderPhoto(jpeg, length, frame, colors, wide, nullptr, &info.crop)) return false;
+    if (initial) *initial = info.crop;
+    if (id && !cached && catalog.save(id, info)) ++version;
+    return hashFrame();
 }
 
 bool Gallery::hashFrame() {
@@ -355,14 +360,15 @@ bool Gallery::show(uint32_t id, bool rotate) {
     const uint8_t *jpeg;
     size_t size;
     if (!exists(id) || !read(id, jpeg, size)) return false;
-    bool valid = prepare(jpeg, size);
+    bool valid = prepare(jpeg, size, id, landscape);
     release(jpeg);
     return valid && refresh(id, rotate);
 }
 
 bool Gallery::add(const uint8_t *jpeg, size_t length, uint32_t &storedId) {
     storedId = 0;
-    if (!writable() || !prepare(jpeg, length)) return false;
+    PhotoDetails info;
+    if (!writable() || !prepare(jpeg, length, 0, landscape, &info.crop)) return false;
     if (unchanged()) {
         Serial.println("Upload skipped: identical pixels");
         return true;
@@ -379,6 +385,7 @@ bool Gallery::add(const uint8_t *jpeg, size_t length, uint32_t &storedId) {
         disk->remove(temp);
         return false;
     }
+    catalog.save(id, info);
     storedId = id;
     sequence = id;
     settings->putUInt("sequence", sequence);
@@ -394,7 +401,9 @@ bool Gallery::describe(uint32_t id, const PhotoDetails &details) {
     std::lock_guard<std::mutex> guard(dataLock);
     if (!exists(id)) return false;
     auto merged = details;
-    merged.favorite = catalog.get(id).favorite;
+    const auto old = catalog.get(id);
+    merged.favorite = old.favorite;
+    if (!merged.crop.valid()) merged.crop = old.crop;
     if (!catalog.save(id, merged)) return false;
     ++version;
     return true;
@@ -440,6 +449,7 @@ void Gallery::warmVoiceHints() {
 const VoiceHints<String> &Gallery::voiceHints() {
     // The voice job owns busy, so the snapshot cannot change from here
     // until the session closes. Finish pending reads on an early KEY press.
-    while (!hints.ready(revision(), current)) warmVoiceHints();
+    while (!hints.ready(revision(), current))
+        warmVoiceHints();
     return hints;
 }

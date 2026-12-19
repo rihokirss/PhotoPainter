@@ -314,7 +314,9 @@ esp_err_t post(httpd_req_t *req) {
     } else if (!strncmp(req->uri, "/api/brightness?", 16)) {
         if (!parseTone(req, job) || images->climate().valid) return reject("Sobimatud toonid või kuvarežiim");
         job.action = Action::Brightness;
-    } else if (!strcmp(req->uri, "/api/climate"))
+    } else if (!strcmp(req->uri, "/api/test-lights"))
+        job.action = Action::TestLights;
+    else if (!strcmp(req->uri, "/api/climate"))
         job.action = Action::Climate;
     else if (!strcmp(req->uri, "/api/rotate"))
         job.action = Action::Rotate;
@@ -322,6 +324,8 @@ esp_err_t post(httpd_req_t *req) {
         job.action = Action::MeasureRoom;
     else if (!parseId(req, job.id))
         return reject("Vigane foto number");
+    else if (!strncmp(req->uri, "/api/lights?", 12) && job.id <= 1)
+        job.action = Action::LightMode;
     else if (!strncmp(req->uri, "/api/room-mode?", 15) && job.id <= 1)
         job.action = Action::RoomMode;
     else if (!strncmp(req->uri, "/api/orientation?", 17) && job.id <= 1)
@@ -333,6 +337,8 @@ esp_err_t post(httpd_req_t *req) {
         job.action = Action::TrashCurrent;
     else if (!strncmp(req->uri, "/api/show?", 10))
         job.action = Action::Show;
+    else if (!strncmp(req->uri, "/api/crop?", 10) && images->exists(job.id))
+        job.action = Action::Crop;
     else if (!strncmp(req->uri, "/api/describe?", 14) && images->exists(job.id))
         job.action = Action::Describe;
     else if (!strncmp(req->uri, "/api/auto?", 10) && job.id <= 1)
@@ -383,6 +389,8 @@ bool startPortal(Gallery &gallery, bool setup) {
                                   {"/api/networks", HTTP_GET, networks},
                                   {"/api/scan", HTTP_POST, post},
                                   {"/api/check-release", HTTP_POST, post},
+                                  {"/api/lights", HTTP_POST, post},
+                                  {"/api/test-lights", HTTP_POST, post},
                                   {"/api/local-name", HTTP_POST, post},
                                   {"/api/forget", HTTP_POST, post},
                                   {"/api/rejoin", HTTP_POST, post},
@@ -397,6 +405,7 @@ bool startPortal(Gallery &gallery, bool setup) {
                                   {"/api/slides", HTTP_POST, post},
                                   {"/api/catalog", HTTP_GET, catalogPage},
                                   {"/api/details", HTTP_POST, post},
+                                  {"/api/crop", HTTP_POST, post},
                                   {"/api/describe", HTTP_POST, post},
                                   {"/api/auto", HTTP_POST, post},
                                   {"/api/gallery", HTTP_GET, older},

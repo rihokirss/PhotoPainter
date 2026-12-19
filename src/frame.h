@@ -23,7 +23,8 @@ class Frame {
     uint32_t keyRevision = 0;
     void changeKey(Job job);
     String state = "Valmis";
-    bool failed = false;
+    bool failed = false, quietLights = false;
+    uint32_t errorSince = 0;
     uint32_t lastSeconds = 0;
     uint32_t startedLive = 0;
     VoiceStartup lastStart;
@@ -66,7 +67,7 @@ class Frame {
     void updateStatus();
     void setState(const char *message, bool error = false);
     void finish(const char *error = nullptr);
-    const char *describeMissing(uint32_t id);
+    const char *describeMissing(uint32_t id, bool cropOnly = false);
     void showJob(Job job);
     const char *aiUnavailable();
     void voice();

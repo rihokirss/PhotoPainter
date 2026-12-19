@@ -1,5 +1,10 @@
 const prefsTabs = document.querySelectorAll('.prefsNav button');
+function showFrameChoices() {
+  framedPhoto(document.querySelector('#portrait i'), latest.id, false);
+  framedPhoto(document.querySelector('#landscape i'), latest.id, true);
+}
 function openSection(id) {
+  if (id === 'screenPrefs' && latest) showFrameChoices();
   resetKeyForm();
   for (const tab of prefsTabs) {
     const target = tab.getAttribute('aria-controls');
@@ -25,6 +30,7 @@ $('info').onclose = () => {
 
 function lockSettings(lock) {
   lockKeyControls(lock);
+  $('lightMode').disabled = $('testLights').disabled = lock;
   $('checkRelease').disabled = $('saveName').disabled = $('localName').disabled = lock;
   $('portrait').disabled = $('landscape').disabled = $('slides').disabled = lock;
   wifiPanel.lock(lock);
@@ -35,7 +41,6 @@ function displaySettings(s) {
   displayDevice(s);
   $('portrait').setAttribute('aria-pressed', !s.wide);
   $('landscape').setAttribute('aria-pressed', !!s.wide);
-  $('orientation').style.setProperty('--miniature', s.id ? 'url("' + imgUrl(s.id) + '")' : 'none');
   $('slides').value = String(s.slideMinutes || 0);
   $('formatHint').textContent = s.wide ? 'Rõhtfoto · 5:3' : 'Püstfoto · 3:5';
   const position = s.wide ? 'Rõhtne' : 'Püstine';
@@ -76,7 +81,20 @@ $('measureRoom').onclick = () => {
 };
 
 let shownName;
+$('lightMode').onchange = () => post('/api/lights?id=' + $('lightMode').value);
+$('testLights').onclick = () => post('/api/test-lights');
 function displayDevice(s) {
+  $('lightMode').value = s.quietLights ? '1' : '0';
+  $('redHint').textContent = s.quietLights
+    ? 'Punane põleb vea korral 3 sekundit.'
+    : 'Punane põleb vea korral järgmise toiminguni.';
+  $('blinkHint').textContent =
+    (s.quietLights ? 'Pildi loomisel tuli ei vilgu.' : 'Pildi loomisel roheline vilgub.') +
+    ' Wi-Fi seadistamisel vilgub roheline aeglaselt, KEY kinnituse ootamisel kiiresti.';
+  $('lightResult').textContent =
+    s.busy && s.state.startsWith('Märgutulede test')
+      ? s.state
+      : 'Esmalt roheline, siis punane. Kumbki põleb 2 sekundit.';
   if (s.localName && s.localName !== shownName) {
     shownName = s.localName;
     $('localName').value = shownName;

@@ -102,6 +102,11 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
         return r.fulfill({ status: 202, body: 'OK' });
       }
       if (r.request().method() === 'POST') {
+        if (path === '/api/lights' || path === '/api/test-lights') {
+          posts.push(path);
+          if (path === '/api/lights') status.quietLights = id === 1;
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
         if (path === '/api/local-name') {
           status.localName = r.request().postData();
           return r.fulfill({ status: 202, body: 'OK' });
@@ -300,9 +305,22 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     assert(await p.locator('#info').evaluate((d) => d.scrollWidth <= d.clientWidth));
     await p.selectOption('#slides', '15');
     await p.waitForFunction(() => !pending && latest.slideMinutes === 15);
+    const currentRow = rows.find((row) => row.id === status.id);
+    currentRow.crop = { start: 512, span: 288, wide: false, ai: true };
+    status.revision++;
+    await p.evaluate(() => refresh());
+    await p.waitForFunction(() =>
+      document
+        .querySelector('#landscape i')
+        .style.getPropertyValue('--miniature')
+        .includes('data:image/jpeg'),
+    );
     await p.click('#landscape');
     await p.waitForFunction(() => !pending && latest.wide);
     assert.match(await p.locator('#formatHint').innerText(), /Rõhtfoto/);
+    await p.waitForFunction(
+      () => $('current').src.startsWith('data:image/jpeg') && $('current').naturalWidth === 800,
+    );
     const size = await p.locator('#current').boundingBox();
     assert(Math.abs(size.width / size.height - 5 / 3) < 0.02);
     await p.evaluate(async () => {
@@ -359,6 +377,13 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       }
     }
     await p.click('[aria-controls=devicePrefs]');
+    assert.equal(await p.inputValue('#lightMode'), '0');
+    await p.selectOption('#lightMode', '1');
+    await p.waitForFunction(() => !pending && latest.quietLights);
+    assert.match(await p.textContent('#redHint'), /3 sekundit/);
+    await p.click('#testLights');
+    await p.waitForFunction(() => !pending);
+    assert.equal(posts.at(-1), '/api/test-lights');
     assert.equal(await p.inputValue('#localName'), 'raam');
     assert.equal(await p.textContent('#version'), 'v1.0.0');
     await p.fill('#localName', 'halb nimi');

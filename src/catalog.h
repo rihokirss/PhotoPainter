@@ -1,4 +1,5 @@
 #pragma once
+#include "smart_crop.h"
 #include <ArduinoJson.h>
 #include <FS.h>
 #include <mutex>
@@ -8,7 +9,8 @@ struct PhotoDetails {
     String tags;
     bool fromAI = false, favorite = false;
 
-    bool parse(const char *json, size_t length);
+    SmartCrop crop;
+    bool parse(const char *json, size_t length, const bool *visionWide = nullptr);
     void write(JsonObject row) const;
     bool empty() const { return title.isEmpty() && tags.isEmpty(); }
 };

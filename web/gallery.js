@@ -49,6 +49,7 @@ async function loadCatalog(status) {
     drawGallery();
     if ($('preview').open && !editing) {
       fillDetails(previewId, true);
+      if (previewId !== 'room') framedPhoto($('previewPhoto'), previewId, status.wide);
       locks();
     }
   } catch {
@@ -77,6 +78,88 @@ function matchingIds() {
 function stageId() {
   return candidate || (latest?.climate ? 'room' : latest?.id);
 }
+// The same long-axis crop and even margins as the six-colour renderer.
+// Keep JPEG downloads and gallery thumbnails on the unmodified source.
+const framePreviews = new Map();
+const previewTargets = new WeakMap();
+function framedPhoto(target, id, wide) {
+  const box = details.get(id)?.crop;
+  const source = id ? imgUrl(id) : '';
+  const crop =
+    box &&
+    box.wide !== wide &&
+    box.span >= 288 &&
+    box.span <= 800 &&
+    box.start >= 0 &&
+    box.start + box.span <= 800;
+  const token = crop ? [id, wide, box.start, box.span].join('/') : source;
+  if (previewTargets.get(target) === token && (target.tagName !== 'IMG' || target.hasAttribute('src')))
+    return;
+  previewTargets.set(target, token);
+  const show = (url) => {
+    if (previewTargets.get(target) !== token) return;
+    if (target.tagName === 'IMG') target.src = url;
+    else target.style.setProperty('--miniature', url ? 'url("' + url + '")' : 'none');
+  };
+  if (!crop) return show(source);
+  if (!framePreviews.has(token)) {
+    if (framePreviews.size >= 4) framePreviews.delete(framePreviews.keys().next().value);
+    const image = new Image();
+    image.src = source;
+    framePreviews.set(
+      token,
+      image
+        .decode()
+        .then(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = wide ? 800 : 480;
+          canvas.height = wide ? 480 : 800;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const extent = 4 * Math.round(57600 / box.span);
+          const margin = (800 - extent) / 2;
+          if (wide) {
+            const scale = image.naturalHeight / 800;
+            ctx.drawImage(
+              image,
+              0,
+              box.start * scale,
+              image.naturalWidth,
+              box.span * scale,
+              margin,
+              0,
+              extent,
+              480,
+            );
+          } else {
+            const scale = image.naturalWidth / 800;
+            ctx.drawImage(
+              image,
+              box.start * scale,
+              0,
+              box.span * scale,
+              image.naturalHeight,
+              0,
+              margin,
+              480,
+              extent,
+            );
+          }
+          return canvas.toDataURL('image/jpeg', 0.94);
+        })
+        .catch(() => {
+          framePreviews.delete(token);
+          return source;
+        }),
+    );
+  }
+  framePreviews.get(token).then((url) => {
+    show(url);
+    if (url === source && previewTargets.get(target) === token) previewTargets.delete(target);
+  });
+}
+
 function renderStage() {
   if (!latest) return;
   const id = stageId(),
@@ -98,10 +181,12 @@ function renderStage() {
   $('pickActions').hidden = $('delayHint').hidden = !candidate;
   $('details').hidden = room;
   img.style.visibility = id ? 'visible' : 'hidden';
+  if (!id || room) previewTargets.delete(img);
   if (!id) img.removeAttribute('src');
   else if (room) {
     if (!img.getAttribute('src')?.startsWith('/room.bmp')) img.src = '/room.bmp?t=' + Date.now();
-  } else if (img.getAttribute('src') !== imgUrl(id)) img.src = imgUrl(id);
+  } else framedPhoto(img, id, latest.wide);
+  if ($('info').open) showFrameChoices();
   img.style.filter = room || !toneKeys.some((k) => latest[k]) ? 'none' : 'url(#tone)';
   img.style.transform = latest.flip ? 'rotate(180deg)' : '';
 }
@@ -183,7 +268,10 @@ function preview(id) {
   const room = id === 'room',
     current = room || (!latest.climate && latest.id === id);
   const url = room ? $('current').src : imgUrl(id);
-  $('previewPhoto').src = url;
+  if (room) {
+    previewTargets.delete($('previewPhoto'));
+    $('previewPhoto').src = url;
+  } else framedPhoto($('previewPhoto'), id, latest.wide);
   $('previewPhoto').style.transform = current && latest.flip ? 'rotate(180deg)' : '';
   $('save').href = url;
   $('save').download = room ? 'Sisekliima.bmp' : 'PhotoPainter-' + id + '.jpg';
