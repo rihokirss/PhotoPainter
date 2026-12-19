@@ -30,6 +30,10 @@ class Frame {
     bool online = false;
     String localName;
     uint32_t advertisedIP = 0;
+    bool mdnsRunning = false;
+    String advertisedName;
+    bool removeAlias();
+    void stopAdvertising();
     bool advertise();
     bool wakeHeld = false;
     uint32_t slideMinutes = 0, scheduleStart = 0;

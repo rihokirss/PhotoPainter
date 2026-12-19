@@ -1,7 +1,6 @@
 #include "frame.h"
 #include "portal.h"
 #include "key_transport.h"
-#include <ESPmDNS.h>
 #include <sodium.h>
 
 namespace {
@@ -70,9 +69,8 @@ void Frame::recoverWifi() {
 }
 
 void Frame::leaveNetwork() {
-    if (online) MDNS.end();
+    stopAdvertising();
     online = false;
-    advertisedIP = 0;
     WiFi.setAutoReconnect(false);
     WiFi.disconnect();
     scanDone();

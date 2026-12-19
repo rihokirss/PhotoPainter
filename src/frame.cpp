@@ -256,18 +256,54 @@ void Frame::sleepNow() {
     esp_deep_sleep_start();
 }
 
-bool Frame::advertise() {
-    MDNS.end();
+// Delegate operations run on the mDNS task. In ESP-IDF 4.4, mdns_free()
+// does not reset the delegated host list. Detach the alias before shutdown.
+bool Frame::removeAlias() {
     advertisedIP = 0;
+    if (advertisedName.isEmpty()) return true;
+    const char *name = advertisedName.c_str();
+    if (mdns_delegate_hostname_remove(name) != ESP_OK) return false;
+    for (unsigned i = 0; i < 50; ++i) {
+        delay(10);
+        if (!mdns_hostname_exists(name)) {
+            advertisedName = "";
+            return true;
+        }
+    }
+    return false;
+}
+
+void Frame::stopAdvertising() {
+    if (!mdnsRunning || !removeAlias()) return;
+    MDNS.end();
+    mdnsRunning = false;
+}
+
+bool Frame::advertise() {
     const uint32_t address = WiFi.localIP();
-    if (!address || !MDNS.begin("photopainter")) return false;
-    MDNS.addService("http", "tcp", 80);
+    if (!address || !removeAlias()) return false;
+    if (!mdnsRunning) {
+        if (!MDNS.begin("photopainter")) return false;
+        // Wait for the primary name and its service before querying aliases.
+        if (!MDNS.addService("http", "tcp", 80)) {
+            MDNS.end();
+            return false;
+        }
+        mdnsRunning = true;
+    }
     mdns_ip_addr_t ip{};
     ip.addr.type = ESP_IPADDR_TYPE_V4;
     ip.addr.u_addr.ip4.addr = address;
     if (mdns_delegate_hostname_add(localName.c_str(), &ip) != ESP_OK) return false;
-    advertisedIP = address;
-    return true;
+    advertisedName = localName;
+    for (unsigned i = 0; i < 50; ++i) {
+        delay(10);
+        if (mdns_hostname_exists(localName.c_str())) {
+            advertisedIP = address;
+            return true;
+        }
+    }
+    return false;
 }
 
 void Frame::loop() {
@@ -285,8 +321,7 @@ void Frame::loop() {
             advertise();
             printStatus();
         } else {
-            MDNS.end();
-            advertisedIP = 0;
+            stopAdvertising();
         }
         updateStatus();
     }
