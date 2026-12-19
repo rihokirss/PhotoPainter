@@ -125,6 +125,10 @@
           <div class="under">
             <span class="stamp" id="state" role="status">Praegu raamil</span>
             <h2 id="displayTitle"></h2>
+            <div id="testActions" hidden>
+              <p>A · Floyd–Steinberg &nbsp; B · Jarvis–Judice–Ninke<br />C · Stucki &nbsp; D · Blue noise</p>
+              <button id="restorePhoto" class="primary">Taasta foto</button>
+            </div>
             <div class="inline" id="frameActions">
               <button class="plain" id="light" disabled>
                 <svg viewBox="0 0 24 24">
@@ -255,6 +259,8 @@
         <button id="resetLight">Algne</button><button id="vivid">Erksam</button
         ><button class="primary" id="applyLight">Rakenda raamile</button>
       </div>
+      <button class="plain" id="compareDither">Võrdle nelja töötlust raamil</button>
+      <small>Võrdlus kasutab salvestatud värviseadeid. Ekraani värskendamine võtab umbes 30 sekundit.</small>
     </dialog>
     <dialog id="info" aria-labelledby="prefsTitle">
       <h2 id="prefsTitle">Raami seaded</h2>

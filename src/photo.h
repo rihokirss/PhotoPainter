@@ -13,7 +13,7 @@ struct PhotoTone {
 };
 static_assert(sizeof(PhotoTone) == 3, "Stored tone settings");
 bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone tone, bool wide = false,
-                 bool *sourceWide = nullptr, SmartCrop *crop = nullptr);
+                 bool *sourceWide = nullptr, SmartCrop *crop = nullptr, bool compare = false);
 
 // Returns a new JPEG without source metadata. Caller frees the buffer.
 uint8_t *makeThumbnail(const uint8_t *jpeg, size_t size, size_t &written, bool &wide);

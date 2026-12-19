@@ -4,6 +4,7 @@
 
 enum class Action {
     Show,
+    DitherTest,
     Rotate,
     Upload,
     Generate,

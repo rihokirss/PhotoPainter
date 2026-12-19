@@ -116,6 +116,11 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
           return r.fulfill({ status: 202, body: 'OK' });
         }
         posts.push(path);
+        if (path === '/api/dither' || path === '/api/show') {
+          assert.equal(id, status.id);
+          status.ditherTest = path === '/api/dither';
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
         if (path === '/api/forget') {
           assert.equal(r.request().postData(), 'Suvila');
           networks.saved = networks.saved.filter((name) => name !== 'Suvila');
@@ -452,6 +457,18 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     rows.shift();
     status.count--;
     status.revision++;
+    const previousCount = rows.length;
+    await p.click('#light');
+    await p.click('#vivid');
+    assert(await p.locator('#compareDither').isDisabled());
+    await p.click('#resetLight');
+    await p.click('#compareDither');
+    await p.waitForFunction(() => !pending && latest.ditherTest);
+    assert(await p.locator('#restorePhoto').isVisible());
+    await p.click('#restorePhoto');
+    await p.waitForFunction(() => !pending && !latest.ditherTest);
+    assert.deepEqual(posts.slice(-2), ['/api/dither', '/api/show']);
+    assert.equal(rows.length, previousCount);
     status.timeReady = false;
     await p.evaluate(() => refresh());
     await p.click('#details');

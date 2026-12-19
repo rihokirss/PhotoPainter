@@ -75,6 +75,7 @@ void Frame::updateStatus() {
     status["localName"] = localName;
     status["mdns"] = bool(advertisedIP);
     status["wide"] = gallery.isWide();
+    status["ditherTest"] = gallery.comparing();
     status["slideMinutes"] = slideMinutes;
     status["slidesPaused"] = slideMinutes && !gallery.canSlide();
     const auto room = gallery.climate();

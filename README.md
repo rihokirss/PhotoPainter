@@ -57,6 +57,19 @@ Olemasolevate piltide kontrollimiseks käivita `python3 tools/describe.py photop
 
 Veebiliides on paroolita HTTP. Igaüks, kes pääseb koduvõrgus veebiliideseni, saab fotosid vaadata, vahetada ja kustutada ning tasulisi pilte tellida. Samuti saab ta API-võtme asendada või kustutada. Raam ei väljasta salvestatud võtit. Brauser krüptib uue API-võtme ja Wi-Fi parooli enne edastamist raami ühekordse avaliku võtmega. See kaitseb passiivse pealtkuulamise eest. HTTP-lehe päritolu ja seadme identiteeti brauser ei kinnita, seega tee muudatus ainult usaldatud võrgus. Ära suuna seda porti internetti. Wi-Fi parool ja API võti asuvad raami krüptimata NVS-mälus. Kasuta piiratud õigustega ajutist võtit ja tühista see enne raami loovutamist.
 
+### Nelja töötluse võrdlus
+
+Vali praeguse foto juures **Värvid → Võrdle nelja töötlust raamil**. Kui muutsid liugureid, rakenda muudatused esmalt või ava värvide dialoog uuesti. Raam teeb ühe täisvärskenduse ja näitab neljas veerandis sama lõiget salvestatud värviseadetega. Võrdle taeva ühtlust, varjude detaile ja piirjooni tavaliselt vaatamiskauguselt.
+
+| Asukoht | Töötlus |
+| --- | --- |
+| A · ülal vasakul | Floyd–Steinberg vahelduva reasuuna ja ümardatud veaga |
+| B · ülal paremal | Jarvis–Judice–Ninke |
+| C · all vasakul | Stucki |
+| D · all paremal | Blue noise ehk sinise müra lävendimuster |
+
+Veebis jääb näha lähtefoto. **Taasta foto** kuvab selle tavapärase töötlusega raamil. Võrdlus ei lisa galeriisse faili, ei kasuta OpenAI-d ega muuda vaikimisi töötlust. Slaidiesituse ajal lõpetab järgmine pildivahetus võrdluse. Lävendimustri saab taastoota käsuga `python3 tools/blue_noise.py`.
+
 ### Nutikas kadreering
 
 Raam säilitab JPEG-faili ja salvestab fookusala sama foto JSON-faili väljale `crop`. Samas asendis näidatakse tervet pilti. Pööramine, slaidiesitus ja galerii sirvimine ei tee uusi OpenAI päringuid. Salvestatud fookus säilib ka foto pealkirja või lemmikumärke muutmisel.
@@ -108,7 +121,7 @@ Riistvara mõõtmised, varasemate vigade põhjused ja korduskatsed on kirjas [Ph
 | --- | --- |
 | Käivitus, olek, uni, Wi-Fi | `src/frame.cpp`, `src/slideshow.h`, `src/network.cpp`, `src/wifi_setup.cpp`, `src/roaming.h`, `src/wifi_profile.h` |
 | Nupud ja pikad tööd | `src/controls.cpp`, `src/jobs.h`, `src/workflows.cpp` |
-| Ekraan ja pilditöötlus | `src/panel.cpp`, `src/photo.cpp`, `src/smart_crop.h`, `src/room.cpp` |
+| Ekraan ja pilditöötlus | `src/panel.cpp`, `src/photo.cpp`, `src/dither_test.cpp`, `src/ink.h`, `src/smart_crop.h`, `src/room.cpp` |
 | Salvestus, kirjeldused, otsing | `src/gallery.cpp`, `src/catalog.cpp`, `src/photo_search.h`, `src/voice_hints.h`, `src/trash.h` |
 | Helikiibid ja kohalik helitöötlus | `src/board.cpp`, `src/audio_io.h`, `src/audio_rate.h`, `src/voice_dsp.cpp`, `tools/esp_sr.py` |
 | Live ja selle tööriistad | `src/live.cpp`, `src/greeting.cpp`, `src/greeting.h`, `assets/hello*.pcm`, `src/live_input.h`, `src/playback.h`, `src/delete_confirmation.h`, `assets/session.json` |
@@ -122,6 +135,7 @@ Pika toimingu lisamisel määra uus `Action`, valideeri sisend HTTP-päringu võ
 Kohalikud testid ei vaja raami ega API-võtit. Brauseritest eeldab Node.js 20 või uuemat ning Chromiumi. Paigalda sõltuvused käsuga `npm ci` ja vajadusel brauser käsuga `npx playwright install chromium`. Vajadusel määra brauseri tee keskkonnamuutujaga `CHROMIUM`.
 
 ```sh
+g++ -std=c++17 -Wall -Wextra -pedantic -Itests/host -Isrc tests/dither.cpp src/dither_test.cpp -o /tmp/pp-dither && /tmp/pp-dither
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/smart_crop.cpp -o /tmp/pp-crop && /tmp/pp-crop
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/release.cpp -o /tmp/pp-release && /tmp/pp-release
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/audio.cpp -o /tmp/photopainter-audio

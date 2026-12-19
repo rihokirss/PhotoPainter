@@ -206,7 +206,10 @@ function renderStage() {
     : id
       ? details.get(id)?.title || 'Foto ' + id
       : 'Vali või lisa foto';
-  $('frameActions').hidden = !!candidate;
+  const testing = !candidate && latest.ditherTest;
+  $('testActions').hidden = !testing;
+  if (testing) $('state').textContent = 'Raamil on töötluste võrdlus';
+  $('frameActions').hidden = !!candidate || !!testing;
   $('pickActions').hidden = $('delayHint').hidden = !candidate;
   $('details').hidden = room;
   img.style.visibility = id ? 'visible' : 'hidden';

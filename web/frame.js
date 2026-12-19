@@ -86,15 +86,23 @@ function locks() {
   $('rotate').disabled = lock || blank;
   $('climate').disabled = lock || (!latest?.id && latest?.climate);
   $('light').disabled = lock || latest?.climate || blank;
+  $('restorePhoto').disabled = lock;
+  $('compareDither').disabled =
+    lock || latest?.climate || blank || toneKeys.some((k) => Number($(k).value) !== latest?.[k]);
   $('applyLight').disabled =
     lock || latest?.climate || toneKeys.every((k) => Number($(k).value) === latest?.[k]);
-  $('show').disabled = lock || (previewId === latest?.id && !latest?.climate) || previewId === 'room';
+  $('show').disabled =
+    lock || (previewId === latest?.id && !latest?.climate && !latest?.ditherTest) || previewId === 'room';
   const current = !!previewId && previewId === latest?.id;
   $('deleteOne').hidden =
     !previewId || previewId === 'room' || (current && (latest.climate || latest.count < 2));
   $('deleteOne').disabled = lock || !latest?.timeReady || !details.has(previewId);
   $('show').textContent =
-    previewId === 'room' || (current && !latest?.climate) ? 'Juba raamil' : 'Saada raamile';
+    current && latest?.ditherTest
+      ? 'Taasta foto'
+      : previewId === 'room' || (current && !latest?.climate)
+        ? 'Juba raamil'
+        : 'Saada raamile';
   $('remove').disabled = lock || !latest?.timeReady || !selected.size;
   $('remove').querySelector('span').textContent =
     'Kustuta' + (selected.size ? ' (' + selected.size + ')' : '');
@@ -279,6 +287,11 @@ $('light').onclick = () => {
   $('toneDialog').showModal();
 };
 for (const k of toneKeys) $(k).oninput = changeLight;
+$('compareDither').onclick = () => {
+  $('toneDialog').close();
+  post('/api/dither?id=' + latest.id);
+};
+$('restorePhoto').onclick = () => post('/api/show?id=' + latest.id);
 $('resetLight').onclick = () => preset({});
 $('vivid').onclick = () => preset({ brightness: Number($('brightness').value), saturation: 32, contrast: 8 });
 $('applyLight').onclick = () => {

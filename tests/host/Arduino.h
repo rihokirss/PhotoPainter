@@ -8,3 +8,5 @@
 #include <cstring>
 #define ps_calloc calloc
 #define constrain(v, lo, hi) std::clamp((v), (lo), (hi))
+#define ps_malloc malloc
+inline void delay(int) {}
