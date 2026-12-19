@@ -20,7 +20,7 @@ Püstine 480 × 800 või rõhtne 800 × 480 fotoraam Waveshare ESP32-S3-PhotoPai
 - Vali galeriis **Loo pilt**, kirjuta oma soov, vali stiil ja vajuta **Loo ja kuva raamil**. Nupp **Paku idee** täidab ainult tekstivälja. Tekstisoov kasutab otse pildiloomise API-t, ilma mikrofonita ja Live’i avamata.
 - **Lisa foto** avab failivalija ja lohistamise juhised. Kopeeri arvutis pilt näiteks Google Photosest ja kleebi veebilehele klahvidega Ctrl+V. Google’i kontot raamiga ei ühendata. Kui brauser ei paku pildi kopeerimist, laadi foto alla ning vali see failina.
 - Galerii eelvaadet saab sirvida ekraani värskendamata. Vali **Saada raamile** või vali telefonist uus foto ja kohenda kadreeringut. Suurenduse liuguri vasak serv mahutab terve foto valgete äärtega. Seadetes asuv **Pööra raami 180°** muudab raami suunda ning värskendab ekraani.
-- Eelvaate kõrval avab **Värvid** heleduse, värviküllastuse ja kontrasti liugurid. Vaikimisi on kõik kolm 0%. **Erksam** valib värviküllastuseks +32% ja kontrastiks +8%, jättes heleduse samaks. **Algne** nullib kõik kolm väärtust. **Rakenda raamile** salvestab valiku kõigi fotode jaoks ja uuendab ekraani. Originaalfailid säilivad. Kuuevärvilisel e-paberil võib tulemus eelvaatest erineda.
+- Eelvaate kõrval avab **Värvid** heleduse, värviküllastuse ja kontrasti liugurid. Tavaline fototöötlus kasutab hübriidvõrdluse varianti C. Vaikimisi on värviküllastus +5%, heledus ja kontrast 0%. **Erksam** valib värviküllastuseks +32% ja kontrastiks +8%, jättes heleduse samaks. **Vaikimisi** taastab need kolm algväärtust. **Rakenda raamile** salvestab valiku kõigi fotode jaoks ja uuendab ekraani. Originaalfailid säilivad. Kuuevärvilisel e-paberil võib tulemus eelvaatest erineda.
 - Avalehel avaneb **Galerii**. Süda lisab foto lemmikutesse või eemaldab selle sealt. **Lemmikud** filtreerib pilte. Klõps suurel eelvaatel avab foto andmed, allalaadimise ja prügikasti nupu. **Halda** lubab mitu fotot korraga prügikasti tõsta. Hulgivalikus on raamil olev foto kaitstud. Seadetes asuvad **Kuva näidud** ja **Taasta foto** lülitavad andurivaadet.
 - Praeguse foto eemaldamiseks vajuta korraks **KEY** ja ütle pärast piiksu „Kustuta praegu ees olev pilt“. Oota foto nimega kinnitusküsimus lõpuni ja vasta eraldi „jah“ või „jah, kustuta“. „Ei“, vaikus või KEY-ga vestluse katkestamine jätavad foto alles. Sama toimingu leiad veebis **Muuda** alt. Raam kuvab esmalt galeriis eelmise foto ja tõstab senise prügikasti alles pärast õnnestunud kuvamist. Ainsat raamil olevat fotot ja andurivaadet sel viisil eemaldada ei saa.
 - **Prügikast** → **Taasta** toob foto koos andmete ja lemmikumärkega galeriisse tagasi, jättes ekraani samaks. Taastamiseks on aega 30 päeva.
@@ -128,7 +128,7 @@ Riistvara mõõtmised, varasemate vigade põhjused ja korduskatsed on kirjas [Ph
 | --- | --- |
 | Käivitus, olek, uni, Wi-Fi | `src/frame.cpp`, `src/slideshow.h`, `src/network.cpp`, `src/wifi_setup.cpp`, `src/roaming.h`, `src/wifi_profile.h` |
 | Nupud ja pikad tööd | `src/controls.cpp`, `src/jobs.h`, `src/workflows.cpp` |
-| Ekraan ja pilditöötlus | `src/panel.cpp`, `src/photo.cpp`, `src/dither_test.cpp`, `src/ink.h`, `src/smart_crop.h`, `src/room.cpp` |
+| Ekraan ja pilditöötlus | `src/panel.cpp`, `src/photo.cpp`, `src/dither.cpp`, `src/ink.h`, `src/smart_crop.h`, `src/room.cpp` |
 | Salvestus, kirjeldused, otsing | `src/gallery.cpp`, `src/catalog.cpp`, `src/photo_search.h`, `src/voice_hints.h`, `src/trash.h` |
 | Helikiibid ja kohalik helitöötlus | `src/board.cpp`, `src/audio_io.h`, `src/audio_rate.h`, `src/voice_dsp.cpp`, `tools/esp_sr.py` |
 | Live ja selle tööriistad | `src/live.cpp`, `src/greeting.cpp`, `src/greeting.h`, `assets/hello*.pcm`, `src/live_input.h`, `src/playback.h`, `src/delete_confirmation.h`, `assets/session.json` |
@@ -142,7 +142,7 @@ Pika toimingu lisamisel määra uus `Action`, valideeri sisend HTTP-päringu võ
 Kohalikud testid ei vaja raami ega API-võtit. Brauseritest eeldab Node.js 20 või uuemat ning Chromiumi. Paigalda sõltuvused käsuga `npm ci` ja vajadusel brauser käsuga `npx playwright install chromium`. Vajadusel määra brauseri tee keskkonnamuutujaga `CHROMIUM`.
 
 ```sh
-g++ -std=c++17 -Wall -Wextra -pedantic -Itests/host -Isrc tests/dither.cpp src/dither_test.cpp -o /tmp/pp-dither && /tmp/pp-dither
+g++ -std=c++17 -Wall -Wextra -pedantic -Itests/host -Isrc tests/dither.cpp src/dither.cpp -o /tmp/pp-dither && /tmp/pp-dither
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/smart_crop.cpp -o /tmp/pp-crop && /tmp/pp-crop
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/release.cpp -o /tmp/pp-release && /tmp/pp-release
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/audio.cpp -o /tmp/photopainter-audio

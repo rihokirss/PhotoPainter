@@ -1,7 +1,7 @@
 #pragma once
 #include "panel.h"
 #include "smart_crop.h"
-#include "dither_test.h"
+#include "dither.h"
 
 constexpr size_t maxPhoto = 1800000;
 bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone tone, bool wide = false,

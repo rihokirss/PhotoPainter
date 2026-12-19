@@ -1,4 +1,4 @@
-#include "dither_test.h"
+#include "dither.h"
 #include "ink.h"
 #include "smart_crop.h"
 #include <Arduino.h>
@@ -24,7 +24,7 @@ inline void pixel(uint8_t *row, int x, int code) {
 
 // Keep weighted errors until the destination pixel is quantized. No errors
 // or scan direction are shared between the three independent samples.
-void diffuseTile(const uint8_t *src, int w, int h, uint8_t *out, int *errors, const Kernel &k) {
+void diffuseTile(const uint8_t *src, int w, int h, uint8_t *out, int rowBytes, int *errors, const Kernel &k) {
     const int stride = w * 3;
     memset(errors, 0, 3 * stride * sizeof(int));
     for (int y = 0; y < h; ++y) {
@@ -39,7 +39,7 @@ void diffuseTile(const uint8_t *src, int w, int h, uint8_t *out, int *errors, co
                 value[c] = constrain(p[c] + delta, 0, 255);
             }
             const auto &v = ink::colors[ink::nearest(value[0], value[1], value[2])];
-            pixel(out + y * w, x, v.code);
+            pixel(out + y * rowBytes, x, v.code);
             const int error[] = {value[0] - v.r, value[1] - v.g, value[2] - v.b};
             for (int dy = 0; dy <= 2 && y + dy < h; ++dy) {
                 auto dest = errors + ((y + dy) % 3) * stride;
@@ -91,16 +91,22 @@ int detailWeight(const uint8_t *rgb, int w, int h, int x, int y) {
     return (t * t * (768 - 2 * t)) >> 16;
 }
 
-void blueTile(const uint8_t *tile, int w, int h, uint8_t *out, bool hybrid) {
+void blueTile(const uint8_t *tile, int w, int h, uint8_t *out, int rowBytes, bool hybrid) {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             if (hybrid && ranks[((y + 23) % 64) * 64 + (x + 37) % 64] < detailWeight(tile, w, h, x, y))
                 continue; // Retain the independently diffused detail pixel.
             const int rank = ranks[(y % 64) * 64 + x % 64] >> 4;
-            pixel(out + y * w, x, mixedInk(tile + 3 * (y * w + x), rank));
+            pixel(out + y * rowBytes, x, mixedInk(tile + 3 * (y * w + x), rank));
         }
         if (y % 16 == 0) delay(1);
     }
+}
+
+// The panel and the comparison sheet use different packed row strides.
+void hybridTile(const uint8_t *rgb, int w, int h, uint8_t *out, int rowBytes, int *errors) {
+    diffuseTile(rgb, w, h, out, rowBytes, errors, filters[0]);
+    blueTile(rgb, w, h, out, rowBytes, true);
 }
 
 void mark(uint8_t *out, int w, int h, int quadrant) {
@@ -121,6 +127,16 @@ void mark(uint8_t *out, int w, int h, int quadrant) {
     }
 }
 } // namespace
+
+bool ditherPhoto(const uint8_t *rgb, uint8_t *frame, int width, int height) {
+    if (!rgb || !frame || width <= 0 || width % 2 || height <= 0) return false;
+    auto errors = static_cast<int *>(ps_malloc(width * 9 * sizeof(int)));
+    if (!errors) return false;
+    memset(frame, 0x11, width * height / 2);
+    hybridTile(rgb, width, height, frame, width / 2, errors);
+    free(errors);
+    return true;
+}
 
 bool ditherTest(const uint8_t *rgb, uint8_t *frame, int width, int height, int focus, PhotoTone tone,
                 DitherMode mode) {
@@ -152,13 +168,12 @@ bool ditherTest(const uint8_t *rgb, uint8_t *frame, int width, int height, int f
     for (int q : {0, 1, 3, 2}) {
         auto out = frame + (q / 2) * h * w + (q % 2) * (w / 2);
         if (q == 3)
-            blueTile(tile, w, h, out, false);
+            blueTile(tile, w, h, out, w, false);
         else if (hybrid && q != 0) {
-            if (q == 2) prepare(5);
-            diffuseTile(tile, w, h, out, errors, filters[0]);
-            blueTile(tile, w, h, out, true);
+            if (q == 2) prepare(defaultPhotoTone.saturation);
+            hybridTile(tile, w, h, out, w, errors);
         } else
-            diffuseTile(tile, w, h, out, errors, filters[q]);
+            diffuseTile(tile, w, h, out, w, errors, filters[q]);
         mark(out, w, h, q);
     }
     free(region);

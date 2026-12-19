@@ -9,6 +9,7 @@ struct PhotoTone {
                contrast >= -15 && contrast <= 25;
     }
 };
+constexpr PhotoTone defaultPhotoTone{0, 5, 0};
 static_assert(sizeof(PhotoTone) == 3, "Stored tone settings");
 
 // Work in sRGB before error diffusion. Keep neutral pixels neutral and

@@ -39,7 +39,7 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       revision: 0,
       brightness: 0,
       contrast: 0,
-      saturation: 0,
+      saturation: 5,
       busy: false,
       keySet: true,
       keyRevision: 0,
@@ -464,6 +464,9 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     assert(await p.locator('#compareDither').isDisabled());
     assert(await p.locator('#compareHybrid').isDisabled());
     await p.click('#resetLight');
+    assert.equal(await p.inputValue('#saturation'), '5');
+    assert.equal(await p.inputValue('#brightness'), '0');
+    assert.equal(await p.inputValue('#contrast'), '0');
     await p.click('#compareDither');
     await p.waitForFunction(() => !pending && latest.ditherTest);
     assert(await p.locator('#restorePhoto').isVisible());

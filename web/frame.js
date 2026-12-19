@@ -296,7 +296,7 @@ $('compareHybrid').onclick = () => {
   post('/api/hybrid?id=' + latest.id);
 };
 $('restorePhoto').onclick = () => post('/api/show?id=' + latest.id);
-$('resetLight').onclick = () => preset({});
+$('resetLight').onclick = () => preset({ saturation: Number($('saturation').defaultValue) });
 $('vivid').onclick = () => preset({ brightness: Number($('brightness').value), saturation: 32, contrast: 8 });
 $('applyLight').onclick = () => {
   $('toneDialog').close();

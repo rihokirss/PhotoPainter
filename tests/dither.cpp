@@ -1,5 +1,6 @@
-#include "dither_test.h"
+#include "dither.h"
 #include "ink.h"
+#include "smart_crop.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -37,6 +38,12 @@ int main() {
             rgb[3 * p + 2] = 164;
         }
         const auto copy = rgb;
+        assert(ditherPhoto(rgb.data(), frame.data(), w, h));
+        assert(rgb == copy);
+        for (auto pair : frame)
+            for (int code : {pair >> 4, pair & 15})
+                assert(code <= 6 && code != 4);
+
         for (int focus : {144, 216, 656}) {
             assert(ditherTest(rgb.data(), frame.data(), w, h, focus));
             assert(rgb == copy);
@@ -69,6 +76,21 @@ int main() {
             }
         }
         assert(changed > 1000);
+        // For identical RGB, the normal packed output must match quadrant C
+        // except for its letter and border. Include both edges and smooth areas.
+        for (int y = h / 4; y < 3 * h / 4; ++y)
+            for (int x = w / 4; x < w / 2; ++x)
+                if (x % 8 < 4) memset(rgb.data() + (y * w + x) * 3, 32, 3);
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {}, DitherMode::Hybrid));
+        auto toned = rgb;
+        applyTone(toned.data(), w * h, {0, 5, 0});
+        const int sw = w * 5 / 8, sh = h * 5 / 8;
+        const int start = (h - sh) / 2 * w + (w - sw) / 2;
+        std::vector<uint8_t> tile(w * h * 3 / 4), packed(w * h / 8);
+        resampleCrop(toned.data() + 3 * start, w, sw, sh, tile.data(), w / 2, h / 2);
+        assert(ditherPhoto(tile.data(), packed.data(), w / 2, h / 2));
+        for (int y = 30; y < h / 2 - 2; ++y)
+            assert(!memcmp(frame.data() + (h / 2 + y) * w / 2 + 1, packed.data() + y * w / 4 + 1, w / 4 - 2));
         // High-contrast vertical stripes force diffusion in both hybrid samples.
         for (int p = 0; p < w * h; ++p)
             memset(rgb.data() + p * 3, (p % w / 3) % 2 ? 200 : 46, 3);

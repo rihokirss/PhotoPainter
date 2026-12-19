@@ -62,7 +62,8 @@ void Gallery::begin(Preferences &prefs) {
     if (prefs.getBytesLength("toneV1") != sizeof(colors) ||
         prefs.getBytes("toneV1", &colors, sizeof(colors)) != sizeof(colors) || !colors.valid()) {
         const int legacy = prefs.getInt("brightness", 0);
-        colors = {int8_t(constrain(legacy, -20, 24)), 0, 0};
+        colors = defaultPhotoTone;
+        colors.brightness = int8_t(constrain(legacy, -20, 24));
     }
     current = prefs.getUInt("current", 0);
     comparison = static_cast<DitherMode>(prefs.getUChar("ditherTest", 0));

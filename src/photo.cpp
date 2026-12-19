@@ -1,5 +1,4 @@
 #include "photo.h"
-#include "ink.h"
 #include <esp_jpg_decode.h>
 #include <img_converters.h>
 
@@ -70,38 +69,9 @@ bool readBlock(void *context, uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
     return true;
 }
 
-void diffuse(uint8_t *pixel, const int error[3], int weight) {
-    for (int i = 0; i < 3; i++) {
-        const int value = pixel[i] + error[i] * weight / 16;
-        pixel[i] = constrain(value, 0, 255);
-    }
-}
-
-void dither(uint8_t *rgb, uint8_t *frame, int width, int height) {
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-            const int pos = y * width + x;
-            auto p = rgb + 3 * pos;
-            const auto &best = ink::colors[ink::nearest(p[0], p[1], p[2])];
-            if (x % 2)
-                frame[pos / 2] |= best.code;
-            else
-                frame[pos / 2] = best.code << 4;
-            int error[] = {p[0] - best.r, p[1] - best.g, p[2] - best.b};
-            if (x + 1 < width) diffuse(p + 3, error, 7);
-            if (y + 1 < height) {
-                auto below = p + width * 3;
-                if (x) diffuse(below - 3, error, 3);
-                diffuse(below, error, 5);
-                if (x + 1 < width) diffuse(below + 3, error, 1);
-            }
-        }
-        if (y % 40 == 0) delay(1);
-    }
-}
 // A 5:3 image fitted into a 3:5 canvas (or vice versa) scales by 3/5.
 // Downsample before dithering, with bilinear weights at pixel centres.
-void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
+bool fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     const int w = width * 3 / 5, h = height * 3 / 5;
     for (int y = 0; y < h; ++y) {
         const int sy = (5 * y + 1) / 3, fy = (5 * y + 1) % 3;
@@ -117,7 +87,7 @@ void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     }
     // Output rows are narrower than the RGB source, so packing in place is safe
     // with a separate packed destination at the start of the frame.
-    dither(rgb, frame, w, h);
+    if (!ditherPhoto(rgb, frame, w, h)) return false;
     const int left = (height - w) / 2, top = (width - h) / 2;
     for (int y = h - 1; y >= 0; --y) {
         auto row = frame + ((y + top) * height + left) / 2;
@@ -127,6 +97,7 @@ void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     }
     memset(frame, 0x11, top * height / 2);
     memset(frame + (top + h) * height / 2, 0x11, top * height / 2);
+    return true;
 }
 bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, PhotoTone tone,
               DitherMode mode) {
@@ -144,7 +115,7 @@ bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, Pho
         ok = ditherTest(rgb, frame, w, h, 400, tone, mode);
     else {
         applyTone(rgb, w * h, tone);
-        dither(rgb, frame, w, h);
+        ok = ditherPhoto(rgb, frame, w, h);
     }
     free(rgb);
     return ok;
@@ -189,9 +160,9 @@ bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone ton
         else {
             applyTone(decoder.rgb, panel::width * panel::height, tone);
             if (opposite)
-                fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
+                ok = fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
             else
-                dither(decoder.rgb, frame, decoder.width, decoder.height);
+                ok = ditherPhoto(decoder.rgb, frame, decoder.width, decoder.height);
         }
     }
     free(decoder.rgb);
