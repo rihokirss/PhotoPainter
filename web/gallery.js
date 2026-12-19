@@ -78,7 +78,7 @@ function matchingIds() {
 function stageId() {
   return candidate || (latest?.climate ? 'room' : latest?.id);
 }
-// The same long-axis crop and even margins as the six-colour renderer.
+// The same fixed long-axis crop as the six-colour renderer.
 // Keep JPEG downloads and gallery thumbnails on the unmodified source.
 const framePreviews = new Map();
 const previewTargets = new WeakMap();
@@ -115,37 +115,19 @@ function framedPhoto(target, id, wide) {
           canvas.width = wide ? 800 : 480;
           canvas.height = wide ? 480 : 800;
           const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          const extent = 4 * Math.round(57600 / box.span);
-          const margin = (800 - extent) / 2;
-          if (wide) {
-            const scale = image.naturalHeight / 800;
-            ctx.drawImage(
-              image,
-              0,
-              box.start * scale,
-              image.naturalWidth,
-              box.span * scale,
-              margin,
-              0,
-              extent,
-              480,
-            );
-          } else {
-            const scale = image.naturalWidth / 800;
-            ctx.drawImage(
-              image,
-              box.start * scale,
-              0,
-              box.span * scale,
-              image.naturalHeight,
-              0,
-              margin,
-              480,
-              extent,
-            );
-          }
+          const start = box.start + Math.floor((box.span - 288) / 2);
+          const scale = (wide ? image.naturalHeight : image.naturalWidth) / 800;
+          ctx.drawImage(
+            image,
+            wide ? 0 : start * scale,
+            wide ? start * scale : 0,
+            wide ? image.naturalWidth : 288 * scale,
+            wide ? 288 * scale : image.naturalHeight,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
           return canvas.toDataURL('image/jpeg', 0.94);
         })
         .catch(() => {

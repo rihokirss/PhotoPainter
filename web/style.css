@@ -1221,8 +1221,10 @@ button.tile:hover {
   width: 16px;
   height: 16px;
 }
+#sample,
+#previewPhoto,
 #current {
-  object-fit: contain;
+  object-fit: cover;
   background: white;
 }
 .landscape #current,

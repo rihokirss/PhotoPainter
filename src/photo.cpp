@@ -166,33 +166,18 @@ void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     memset(frame + (top + h) * height / 2, 0x11, top * height / 2);
 }
 bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, PhotoTone tone) {
-    const int extent = crop.extent();
-    const int w = crop.wide ? 480 : extent, h = crop.wide ? extent : 480;
+    const int w = crop.wide ? 480 : 800, h = crop.wide ? 800 : 480;
     const bool region = decoder.regionWidth != 0;
     const int stride = region ? decoder.regionWidth : decoder.width;
-    const int width = region ? decoder.regionWidth : (crop.wide ? crop.span : 480);
-    const int height = region ? decoder.regionHeight : (crop.wide ? 480 : crop.span);
-    const int offset = region ? 0 : crop.start * (crop.wide ? 1 : stride);
+    const int width = region ? decoder.regionWidth : (crop.wide ? SmartCrop::window : 480);
+    const int height = region ? decoder.regionHeight : (crop.wide ? 480 : SmartCrop::window);
+    const int offset = region ? 0 : crop.focusStart() * (crop.wide ? 1 : stride);
     auto rgb = static_cast<uint8_t *>(ps_malloc(w * h * 3));
     if (!rgb) return false;
     resampleCrop(decoder.rgb + 3 * offset, stride, width, height, rgb, w, h);
     applyTone(rgb, w * h, tone);
     dither(rgb, frame, w, h);
     free(rgb);
-    const int margin = (800 - extent) / 2;
-    if (margin && crop.wide) {
-        const int border = margin * w / 2;
-        memmove(frame + border, frame, w * h / 2);
-        memset(frame, 0x11, border);
-        memset(frame + panel::frameSize - border, 0x11, border);
-    } else if (margin) {
-        for (int y = h - 1; y >= 0; --y) {
-            auto row = frame + y * 400;
-            memmove(row + margin / 2, frame + y * w / 2, w / 2);
-            memset(row, 0x11, margin / 2);
-            memset(row + (w + margin) / 2, 0x11, margin / 2);
-        }
-    }
     return true;
 }
 } // namespace
@@ -208,18 +193,18 @@ bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone ton
     const bool opposite = nativeWide != wide;
     const bool cached = crop && crop->valid() && crop->wide == nativeWide;
     Decoder decoder{jpeg, size, nullptr, false, nativeWide ? 800 : 480, nativeWide ? 480 : 800};
-    // For a tight AI crop retain native 2x detail without allocating a full
+    // For a cached focus area retain native 2x detail without allocating a full
     // 1600x960 RGB buffer. Fall back to the half-scale path if PSRAM is tight.
-    if (opposite && cached && scale == JPG_SCALE_2X && crop->span < 480) {
-        decoder.rgb = static_cast<uint8_t *>(ps_malloc(960 * crop->span * 2 * 3));
+    if (opposite && cached && scale == JPG_SCALE_2X) {
+        decoder.rgb = static_cast<uint8_t *>(ps_malloc(960 * SmartCrop::window * 2 * 3));
         if (decoder.rgb) {
             scale = JPG_SCALE_NONE;
             decoder.width *= 2;
             decoder.height *= 2;
-            decoder.left = nativeWide ? crop->start * 2 : 0;
-            decoder.top = nativeWide ? 0 : crop->start * 2;
-            decoder.regionWidth = nativeWide ? crop->span * 2 : 960;
-            decoder.regionHeight = nativeWide ? 960 : crop->span * 2;
+            decoder.left = nativeWide ? crop->focusStart() * 2 : 0;
+            decoder.top = nativeWide ? 0 : crop->focusStart() * 2;
+            decoder.regionWidth = nativeWide ? SmartCrop::window * 2 : 960;
+            decoder.regionHeight = nativeWide ? 960 : SmartCrop::window * 2;
         }
     }
     if (!decoder.rgb) decoder.rgb = static_cast<uint8_t *>(ps_malloc(panel::frameSize * 6));

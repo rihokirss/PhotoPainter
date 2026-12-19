@@ -53,6 +53,12 @@ void Gallery::begin(Preferences &prefs) {
     if (prefs.getBytesLength("room") == sizeof(room)) prefs.getBytes("room", &room, sizeof(room));
     flipped = prefs.getBool("flip");
     landscape = prefs.getBool("wide");
+    // A logical frame hash from the previous landscape mapping can match
+    // even when the panel is upside down. Redraw only on the next request.
+    if (!prefs.getBool("wideV2")) {
+        if (landscape && prefs.isKey("displayed")) prefs.remove("displayed");
+        prefs.putBool("wideV2", true);
+    }
     if (prefs.getBytesLength("toneV1") != sizeof(colors) ||
         prefs.getBytes("toneV1", &colors, sizeof(colors)) != sizeof(colors) || !colors.valid()) {
         const int legacy = prefs.getInt("brightness", 0);
@@ -64,7 +70,7 @@ void Gallery::begin(Preferences &prefs) {
     else if (prefs.isKey("current")) {
         if (prefs.getBytesLength("displayed") == sizeof(displayed)) {
             known = prefs.getBytes("displayed", displayed, sizeof(displayed)) == sizeof(displayed);
-        } else if (!prefs.getBool("hashV1")) {
+        } else if (!landscape && !prefs.getBool("hashV1")) {
             // Migrate a previously displayed photo without pulsing the panel.
             const uint8_t *jpeg;
             size_t size;

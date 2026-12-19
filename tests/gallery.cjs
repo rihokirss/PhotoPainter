@@ -196,7 +196,7 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       if (path === '/room.bmp' || path === '/api/photo' || path === '/styles.webp')
         return r.fulfill({
           contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800"><rect width="480" height="800" fill="#728790"/></svg>',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800"><rect width="480" height="800" fill="#f33"/><rect y="283" width="480" height="288" fill="#728790"/></svg>',
         });
       return r.abort();
     });
@@ -306,7 +306,7 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.selectOption('#slides', '15');
     await p.waitForFunction(() => !pending && latest.slideMinutes === 15);
     const currentRow = rows.find((row) => row.id === status.id);
-    currentRow.crop = { start: 512, span: 288, wide: false, ai: true };
+    currentRow.crop = { start: 106, span: 642, wide: false, ai: true };
     status.revision++;
     await p.evaluate(() => refresh());
     await p.waitForFunction(() =>
@@ -315,6 +315,25 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
         .style.getPropertyValue('--miniature')
         .includes('data:image/jpeg'),
     );
+    await p.evaluate(async () => {
+      const img = new Image();
+      const url = document.querySelector('#landscape i').style.getPropertyValue('--miniature');
+      img.src = url.slice(5, -2);
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      if (canvas.width !== 800 || canvas.height !== 480) throw Error('Wrong landscape size');
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      for (const x of [3, 796]) {
+        for (const y of [3, 476]) {
+          const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+          if (Math.abs(r - 114) + Math.abs(g - 135) + Math.abs(b - 144) > 24)
+            throw Error('Landscape preview has margins or misses the focal area');
+        }
+      }
+    });
     await p.click('#landscape');
     await p.waitForFunction(() => !pending && latest.wide);
     assert.match(await p.locator('#formatHint').innerText(), /Rõhtfoto/);

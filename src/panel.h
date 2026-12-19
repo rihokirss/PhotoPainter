@@ -8,7 +8,8 @@ constexpr int height = 800;
 constexpr size_t frameSize = width * height / 2;
 
 inline size_t sourcePixel(int x, int y, bool wide, bool flipped) {
-    if (flipped) {
+    // The physical top edge is opposite the scan origin in landscape.
+    if (flipped != wide) {
         x = height - 1 - x;
         y = width - 1 - y;
     }

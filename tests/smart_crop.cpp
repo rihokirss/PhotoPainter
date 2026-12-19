@@ -13,13 +13,18 @@ int main() {
                 assert(crop.valid() && crop.ai && crop.wide == wide);
                 assert(crop.start * 1000 <= lo * 800);
                 assert((crop.start + crop.span) * 1000 >= hi * 800);
-                assert(crop.extent() >= 288 && crop.extent() <= 800 && crop.extent() % 4 == 0);
+                assert(crop.focusStart() >= 0 && crop.focusStart() + SmartCrop::window <= 800);
+                const int center = crop.start * 2 + crop.span;
+                const int viewCenter = crop.focusStart() * 2 + SmartCrop::window;
+                assert(center == viewCenter || center == viewCenter + 1);
             }
         }
         auto top = SmartCrop::subject(15, 235, wide), bottom = SmartCrop::subject(800, 990, wide);
-        assert(top.start == 0 && top.extent() == 800);
-        assert(bottom.start == 512 && bottom.extent() == 800);
-        assert(SmartCrop::subject(20, 980, wide).extent() == 288);
+        assert(top.focusStart() == 0);
+        assert(bottom.focusStart() == 512);
+        assert(SmartCrop::subject(20, 980, wide).focusStart() == 256);
+        assert(SmartCrop(106, 642, wide, true).focusStart() == 283);
+        assert(SmartCrop(106, 643, wide, true).focusStart() == 283);
         std::vector<uint8_t> rgb(800 * 480 * 3, 0), dest(rgb.size());
         assert(SmartCrop::local(rgb.data(), wide).span == 800);
         const int stride = wide ? 800 : 480;
@@ -32,7 +37,7 @@ int main() {
                 }
         auto local = SmartCrop::local(rgb.data(), wide);
         assert(!local.ai && local.valid() && local.start > 0 && local.start + local.span == 800);
-        resampleCrop(rgb.data() + bottom.start * 3 * (wide ? 1 : stride), stride, wide ? 288 : 480,
+        resampleCrop(rgb.data() + bottom.focusStart() * 3 * (wide ? 1 : stride), stride, wide ? 288 : 480,
                      wide ? 480 : 288, dest.data(), wide ? 480 : 800, wide ? 800 : 480);
         for (size_t i = 0; i < dest.size(); i += 3)
             assert(dest[i] == 220 && !dest[i + 2]);

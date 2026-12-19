@@ -13,9 +13,11 @@ struct SmartCrop {
     SmartCrop(int first, int length, bool landscape, bool vision)
         : start(first), span(length), wide(landscape), ai(vision) {}
 
-    bool valid() const { return start >= 0 && span >= 288 && span <= 800 && start <= 800 - span; }
-    // Keep an even number of packed pixels on either side of the subject.
-    int extent() const { return valid() ? 4 * ((57600 + span / 2) / span) : 288; }
+    static constexpr int window = 288; // 480 × 288 has the panel aspect ratio.
+    bool valid() const { return start >= 0 && span >= window && span <= 800 && start <= 800 - span; }
+    // Keep the stored subject bounds intact. A valid interval contains
+    // the entire window, even for a subject at either edge.
+    int focusStart() const { return start + (span - window) / 2; }
 
     static SmartCrop subject(int low, int high, bool wide) {
         if (low < 0 || high > 1000 || high <= low) return {};
@@ -26,7 +28,6 @@ struct SmartCrop {
     }
 
     // Offline fallback. Prefer broad regions of detail over isolated edges.
-    // Keep extra context when no subject has been identified by vision.
     static SmartCrop local(const uint8_t *rgb, bool wide) {
         const int width = wide ? 800 : 480;
         int detail[40]{};

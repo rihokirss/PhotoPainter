@@ -7,6 +7,12 @@ asm(".section .rodata\n.global _binary_assets_room_bin_start\n_binary_assets_roo
     "\"assets/room.bin\"\n.text\n");
 
 int main() {
+    assert(panel::sourcePixel(0, 0, true, false) == 800 * 480 - 1);
+    assert(panel::sourcePixel(799, 479, true, false) == 0);
+    assert(panel::sourcePixel(0, 0, true, true) == 0);
+    assert(panel::sourcePixel(799, 479, true, true) == 800 * 480 - 1);
+    assert(panel::sourcePixel(0, 0, false, false) == 479);
+    assert(panel::sourcePixel(0, 0, false, true) == 799 * 480);
     static_assert(sizeof(RoomSample) == 37, "Keep old snapshots readable");
     auto sample = sampleRoom(23.4f, 47.0f);
     assert(sample.valid == roomIllustrated);
