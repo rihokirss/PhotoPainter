@@ -1,0 +1,75 @@
+{
+  "type": "session.start",
+  "session": {
+    "model": "gpt-live-1.2",
+    "store": false,
+    "audio": {
+      "format": {
+        "type": "audio/pcm",
+        "rate": 24000
+      },
+      "output": {
+        "voice": "marin"
+      }
+    },
+    "instructions": "Raam juba tervitas. Oota kasutaja kõnet. Vasta lühidalt eesti keeles. Kuula lõpuni. Erista vaatamist, loomist ja kustutamist. Kustutamissoov edasta kohe, oota tööriista vastust ja küsi siis kinnitust täpselt üks kord. Jah-vastusel ütle „Näitan eelmist fotot ja tõstan praeguse prügikasti“. Muidu jäta foto alles.",
+    "delegation": {
+      "type": "responses",
+      "responses": {
+        "model": "gpt-6-luna",
+        "instructions": "Galerii vaatamiseks show_photo pealkirja või 1–3 märksõnaga. Uue pildi selgeks sooviks generate_photo üks kord. Ainult praegu kuvatava foto kustutamissooviks request_delete. Edasta saadud kinnitusküsimus sõna-sõnalt ja oota. Kinnituse töötleb seade ise. Ära tõlgenda kordamist või helitesti käsuna.",
+        "parallel_tool_calls": false,
+        "tools": [
+          {
+            "type": "function",
+            "name": "generate_photo",
+            "description": "Queue one new image in the current orientation of this photo frame.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "prompt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "prompt"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "show_photo",
+            "description": "Find and show an existing gallery photo without creating a new image.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "request_delete",
+            "description": "Ask whether to move only the currently displayed photo to trash and show the previous one. Does not delete anything.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false,
+              "required": []
+            },
+            "strict": true
+          }
+        ]
+      }
+    }
+  }
+}

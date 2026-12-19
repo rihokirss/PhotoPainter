@@ -1,0 +1,79 @@
+#pragma once
+#include "photo.h"
+#include "catalog.h"
+#include "voice_hints.h"
+#include <atomic>
+#include <Preferences.h>
+#include <ArduinoJson.h>
+#include <vector>
+#include <map>
+#include <mutex>
+#include "room.h"
+
+class Gallery {
+  public:
+    void begin(Preferences &prefs);
+    bool hasCard() const { return card; }
+    bool writable() const;
+    uint32_t step(int direction) const;
+    uint32_t selected() const { return current; }
+    bool exists(uint32_t id) const;
+    bool remove(uint32_t id);
+    bool restore(uint32_t id);
+    bool purgeExpired();
+    size_t trashCount() const;
+    void listTrash(JsonArray ids, uint32_t before) const;
+    uint32_t removedAt(uint32_t id) const;
+    bool favorite(uint32_t id, bool value);
+    bool canReplace() const;
+    size_t list(JsonArray ids, uint32_t before = UINT32_MAX) const;
+    bool hasSpace(size_t bytes) const;
+    PhotoDetails details(uint32_t id) const { return catalog.get(id); }
+    bool describe(uint32_t id, const PhotoDetails &details);
+    uint32_t revision() const { return version.load(); }
+    uint32_t findPhoto(const String &query) const;
+    void warmVoiceHints();
+    const VoiceHints<String> &voiceHints();
+    RoomSample climate() const;
+    uint8_t *climateBmp() const;
+    bool isWide() const { return landscape; }
+    bool orient(bool wide);
+    bool canSlide() const;
+    bool showClimate(const RoomSample &sample, bool rotate = false);
+    bool show(uint32_t id, bool rotate = false);
+    bool add(const uint8_t *jpeg, size_t length, uint32_t &storedId);
+    bool read(uint32_t id, const uint8_t *&data, size_t &length) const;
+    void release(const uint8_t *data) const;
+    bool flipped = false;
+    PhotoTone tone() const { return colors; }
+    bool adjust(PhotoTone value);
+
+  private:
+    Preferences *settings;
+    fs::FS *disk = nullptr;
+    Catalog catalog;
+    VoiceHints<String> hints;
+    std::atomic<uint32_t> version{0};
+    PhotoTone colors{};
+    bool card = false;
+    uint8_t *frame = nullptr;
+    uint32_t current = 0;
+    uint32_t sequence = 0;
+    uint8_t displayed[32]{};
+    uint8_t candidate[32]{};
+    bool known = false;
+    bool landscape = false;
+    std::vector<uint32_t> photos;
+    std::map<uint32_t, uint32_t> removed;
+    bool prepare(const uint8_t *jpeg, size_t length);
+    bool unchanged() const;
+    enum class Update { Normal, Orientation };
+    bool refresh(uint32_t id, bool rotate, const RoomSample *sample = nullptr,
+                 Update update = Update::Normal);
+    bool hashFrame();
+    const uint8_t *art(const RoomSample &sample, bool wide) const;
+    mutable std::mutex dataLock;
+    RoomSample room{};
+    uint8_t *roomHeader = nullptr;
+    bool loadRoomHeader();
+};

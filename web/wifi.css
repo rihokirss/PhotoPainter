@@ -1,0 +1,232 @@
+#wifiSetup {
+  --ink: #252535;
+  --muted: #656179;
+  --line: #e2dfed;
+  --accent: #6746d4;
+  --tint: #f0ecff;
+  background: #f7f5fc;
+  color: var(--ink);
+  font:
+    15px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+  margin: 0;
+  padding: 18px 12px;
+}
+#wifiSetup * {
+  box-sizing: border-box;
+}
+#wifiSetup main {
+  margin: auto;
+  max-width: 460px;
+  padding: 24px;
+  background: white;
+  border-radius: 22px;
+  box-shadow: 0 8px 36px #2723490c;
+}
+#wifiSetup .mark {
+  color: var(--accent);
+  font-weight: 700;
+}
+#wifiSetup h1 {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+  line-height: 1.17;
+  margin: 8px 0;
+}
+#wifiSetup p,
+#wifiSetup small {
+  color: var(--muted);
+  font-size: 14px;
+}
+#wifiSetup a {
+  color: var(--accent);
+}
+#wifiSetup button {
+  font: inherit;
+  background: white;
+  border: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+#wifiSetup button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#wifiSetup input {
+  width: 100%;
+  padding: 11px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#wifiSetup label {
+  display: block;
+  margin: 12px 0 5px;
+}
+#wifiSetup .primary {
+  width: 100%;
+  background: var(--accent);
+  color: white;
+  border-radius: 11px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+.wireless [hidden] {
+  display: none !important;
+}
+.wireless {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.wireless .netHead,
+.wireless .savedRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wireless .netHead strong,
+.savedRow strong {
+  overflow-wrap: anywhere;
+}
+.wireless .netHead button,
+.wireless button.netLink,
+#wifiSetup .netLink,
+#wifiSetup #scanWifi {
+  padding: 5px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: none;
+  min-height: 38px;
+}
+.wireless .wifiRow {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 9px;
+}
+.wireless .netPick,
+#wifiSetup .netPick {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  border: none;
+  padding: 10px 0 3px;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+}
+.wireless .netPick:hover .netName,
+.wireless .netLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.netName {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wireless .netName small,
+.wireless .stations small,
+#wifiSetup .netName small,
+#wifiSetup .stations small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 0 0;
+  font-weight: 400;
+}
+.netBars {
+  flex: 0 0 22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 20px;
+}
+.netBars i {
+  width: 4px;
+  background: #d7d1ec;
+  border-radius: 2px;
+}
+.netBars i.on {
+  background: var(--accent);
+}
+.netBars i:nth-child(1) {
+  height: 5px;
+}
+.netBars i:nth-child(2) {
+  height: 10px;
+}
+.netBars i:nth-child(3) {
+  height: 15px;
+}
+.netPower {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.stations {
+  margin-left: 35px;
+  font-size: 12px;
+}
+.stations summary,
+.wireless details summary,
+.wifiHelp summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.stations summary {
+  width: fit-content;
+}
+.wireless details:not(.stations),
+.wifiHelp {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.wireless details:not(.stations) summary,
+.wifiHelp summary {
+  font-weight: 600;
+  font-size: 14px;
+}
+.wireless .quickJoin {
+  position: absolute;
+  top: 35px;
+  right: 0;
+}
+.wireless button.removeNet {
+  color: #b03941;
+}
+.wireless .savedRow {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wireless .savedRow strong {
+  flex-basis: 100%;
+}
+.wireless #networkForm {
+  background: var(--tint);
+  padding: 14px;
+  border-radius: 14px;
+  margin: 6px 0 14px;
+}
+.wireless #networkResult:not(:empty) {
+  display: block;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 10px;
+  background: var(--tint);
+  font-weight: 600;
+  color: var(--accent);
+}
+.wireless #scanNote {
+  display: block;
+  margin: 6px 0;
+  color: var(--muted);
+}

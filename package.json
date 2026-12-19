@@ -1,0 +1,11 @@
+{
+  "name": "photopainter",
+  "private": true,
+  "scripts": {
+    "test": "node tests/gallery.cjs && node tests/setup.cjs",
+    "room": "node tools/room.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

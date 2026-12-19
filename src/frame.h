@@ -1,0 +1,71 @@
+#pragma once
+#include "board.h"
+#include "ai.h"
+#include "gallery.h"
+#include "jobs.h"
+#include "roaming.h"
+
+// The Arduino loop owns the board and all long-running jobs. HTTP handlers
+// schedule one command at a time; they never start a second display refresh.
+class Frame {
+  public:
+    void setup();
+    void loop();
+
+  private:
+    Preferences prefs;
+    Roaming roaming;
+    Gallery gallery;
+    Readings readings;
+    String apiKey;
+    const char *keyResult = "";
+    bool keyError = false;
+    uint32_t keyRevision = 0;
+    void changeKey(Job job);
+    String state = "Valmis";
+    bool failed = false;
+    uint32_t lastSeconds = 0;
+    uint32_t startedLive = 0;
+    VoiceStartup lastStart;
+    bool online = false;
+    String localName;
+    uint32_t advertisedIP = 0;
+    bool advertise();
+    bool wakeHeld = false;
+    uint32_t slideMinutes = 0, scheduleStart = 0;
+    void sleepNow();
+    uint32_t lastCheck = 0;
+    const char *updateResult = "";
+    void checkRelease();
+    bool roomAuto = false;
+    uint32_t intervalMinutes() const;
+    const char *runScheduled();
+
+    bool autoDescribe = false;
+    unsigned audioGaps = 0, queueMs = 0, duplexMs = 0;
+    uint32_t gapRxMs = 0, gapDspUs = 0, maxDspUs = 0;
+    void printStatus();
+    WifiProfiles networks;
+    unsigned triedNetworks = 0;
+    int joiningNetwork = -1;
+    void connectWifi();
+    void chooseNetwork();
+    void setupWifi();
+    void scanWifi(bool setup = false);
+    bool saveNetworks(const WifiProfiles &next);
+    bool tryNetwork(const WifiProfile &next, bool setup);
+    void leaveNetwork();
+    void recoverWifi();
+    void changeWifi(Job job);
+    void serialControl();
+    bool clockReady();
+    void updateStatus();
+    void setState(const char *message, bool error = false);
+    void finish(const char *error = nullptr);
+    const char *describeMissing(uint32_t id);
+    void showJob(Job job);
+    const char *aiUnavailable();
+    void voice();
+    void createImage(const String &prompt);
+    void buttons();
+};

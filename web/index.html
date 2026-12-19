@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="et">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PhotoPainter · Pildiraam</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="settings.css" />
+  <link rel="stylesheet" href="wifi.css" />
+  <body>
+    <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="tone" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" />
+            <feFuncG type="table" />
+            <feFuncB type="table" />
+          </feComponentTransfer>
+          <feColorMatrix type="saturate" values="1" />
+        </filter>
+        <filter id="draft" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" />
+            <feFuncG type="table" />
+            <feFuncB type="table" />
+          </feComponentTransfer>
+          <feColorMatrix type="saturate" values="1" />
+        </filter>
+      </defs>
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path
+          d="M10 3c1.4 6.8 2.2 7.6 9 9-6.8 1.4-7.6 2.2-9 9-1.4-6.8-2.2-7.6-9-9 6.8-1.4 7.6-2.2 9-9Z M19 2v5m-2.5-2.5h5M20 17v4m-2-2h4"
+        />
+      </symbol>
+      <symbol id="gear" viewBox="0 0 24 24">
+        <path d="M4 6h6m4 0h6M4 12h1m4 0h11M4 18h10m4 0h2" />
+        <circle cx="12" cy="6" r="2" />
+        <circle cx="7" cy="12" r="2" />
+        <circle cx="16" cy="18" r="2" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></symbol>
+      <symbol id="bin" viewBox="0 0 24 24">
+        <path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7" />
+      </symbol>
+      <symbol id="add" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="17" height="16" rx="3" />
+        <circle cx="8" cy="10" r="1.5" />
+        <path d="m4 18 5-4 3 2 4-5 4 4M18 1v6m-3-3h6" fill="none" />
+      </symbol>
+      <symbol id="heart" viewBox="0 0 24 24">
+        <path d="M20 5c-2-2-6-2-8 1C10 3 6 3 4 5c-3 3-2 7 0 9l8 7 8-7c2-2 3-6 0-9Z" />
+      </symbol>
+      <symbol id="pen" viewBox="0 0 24 24"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15Z" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></symbol>
+    </svg>
+    <header>
+      <div class="shell row">
+        <div class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect y="1" x="1" width="30" height="30" rx="9" fill="#6746d4" stroke="none" />
+            <path d="M5 22l8-10 5 6 3-3 6 7" stroke="white" />
+            <circle fill="#efb455" stroke="none" cx="21" cy="10" r="3.1" />
+          </svg>
+          PhotoPainter
+        </div>
+        <nav>
+          <button id="sensors" class="plain" aria-label="Sisekliima">
+            <span class="inline"
+              ><svg class="hot" viewBox="0 0 24 24">
+                <path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 10v8" />
+                <circle cx="12" cy="18" r="1" /></svg
+              ><span id="temp">—</span></span
+            >
+            <span class="inline"
+              ><svg class="wet" viewBox="0 0 24 24">
+                <path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12Z M9 15q0 2 2 2.5" /></svg
+              ><span id="humidity">—</span></span
+            >
+          </button>
+          <span class="online off" id="online">Ühendan…</span
+          ><span class="signals"
+            ><svg viewBox="0 0 24 24">
+              <rect x="2" y="6" width="18" height="12" rx="3" />
+              <path d="M23 10v4" />
+              <rect
+                id="level"
+                x="5"
+                y="9"
+                width="12"
+                height="6"
+                fill="currentColor"
+                stroke="none"
+                rx="1"
+              /></svg
+            ><span id="battery">—</span></span
+          ><button
+            class="icon"
+            id="settings"
+            aria-label="Raami seaded ja juhised"
+            title="Raami seaded ja juhised"
+          >
+            <svg><use href="#gear" /></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="shell">
+      <div class="notice" id="message" role="status"></div>
+      <div class="work">
+        <section class="left" aria-label="Pildiraam">
+          <div class="stage">
+            <button id="framePhoto" class="frame" aria-label="Ava foto andmed">
+              <span class="mat"><img id="current" alt="Raami eelvaade" /></span>
+            </button>
+            <button class="icon" id="expand" aria-label="Foto andmed">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5m0-9v.4" />
+              </svg>
+            </button>
+          </div>
+          <div class="under">
+            <span class="stamp" id="state" role="status">Praegu raamil</span>
+            <h2 id="displayTitle"></h2>
+            <div class="inline" id="frameActions">
+              <button class="plain" id="light" disabled>
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4.5" />
+                  <path
+                    d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                  /></svg
+                ><span>Värvid</span>
+              </button>
+
+              <button id="details" class="plain">
+                <svg><use href="#pen" /></svg>Muuda
+              </button>
+            </div>
+            <div class="inline" id="pickActions" hidden>
+              <button class="plain" id="cancelPick" aria-label="Loobu valikust">
+                <svg><use href="#close" /></svg>
+              </button>
+              <button class="primary" id="sendPick">Saada raamile</button>
+            </div>
+            <button id="frameOptions" class="plain" aria-label="Raami asend ja pildi vahetus">
+              <svg><use href="#gear" /></svg><span id="formatLabel">Raami seaded</span>
+            </button>
+            <small id="delayHint" hidden>Värskendus võtab umbes 30 s</small>
+          </div>
+        </section>
+        <div class="pane">
+          <section class="collection" id="collection">
+            <div class="row heading">
+              <div class="inline">
+                <h1 id="heading">Galerii</h1>
+                <span class="count" id="count">–</span>
+              </div>
+              <div class="tools">
+                <button id="choose">
+                  <svg><use href="#plus" /></svg>Lisa foto
+                </button>
+                <button class="primary" id="compose">
+                  <svg><use href="#spark" /></svg>Loo pilt
+                </button>
+                <button id="returnGallery" hidden>Tagasi galeriisse</button>
+              </div>
+            </div>
+            <div class="catalog-bar">
+              <label class="search"
+                ><svg viewBox="0 0 24 24">
+                  <circle cx="10" cy="10" r="7" />
+                  <path d="M15 15l6 6" />
+                </svg>
+                <input type="search" placeholder="Otsi galeriist" id="search" aria-label="Otsi galeriist"
+              /></label>
+              <button id="favorites" aria-pressed="false" aria-label="Lemmikud">
+                <svg><use href="#heart" /></svg><span>Lemmikud</span>
+              </button>
+            </div>
+            <div class="row management">
+              <button id="manage" class="plain">
+                <svg viewBox="0 0 24 24">
+                  <rect x="3" y="3" height="18" width="18" rx="5" />
+                  <use href="#check" /></svg
+                ><span>Halda</span>
+              </button>
+              <span id="results" role="status"></span>
+              <button id="trash" class="plain">
+                <svg><use href="#bin" /></svg><span>Prügikast</span>
+              </button>
+              <button class="danger" id="remove" hidden disabled>
+                <svg><use href="#bin" /></svg><span>Kustuta</span>
+              </button>
+            </div>
+            <p id="selection" hidden>
+              Vali fotod, mille tahad prügikasti tõsta. Raamil olev foto on kaitstud.
+            </p>
+            <p id="retention" hidden>
+              Taastada saab 30 päeva jooksul. Taastamine jätab raamil oleva pildi samaks.
+            </p>
+            <p id="empty" hidden></p>
+            <div id="gallery"></div>
+            <button id="more" hidden>Näita rohkem</button>
+          </section>
+          <form class="composer" id="composer" hidden>
+            <div class="row heading">
+              <h1>Loo uus pilt</h1>
+              <button type="button" class="plain" id="backGallery">
+                Galerii <svg><use href="#arrow" /></svg>
+              </button>
+            </div>
+            <p>Kirjelda soovitud pilti. <b id="formatHint"></b></p>
+            <div class="field">
+              <textarea
+                id="prompt"
+                rows="4"
+                aria-label="Pildisoov"
+                maxlength="800"
+                placeholder="Näiteks väike punane paat udusel järvel, hommikupäike läbi männimetsa…"
+                required
+              ></textarea>
+              <div class="row">
+                <button id="idea" type="button" class="plain">
+                  <svg viewBox="0 0 24 24">
+                    <rect x="4" y="4" width="16" height="16" rx="3" transform="rotate(-13 12 12)" />
+                    <path d="M8 9h.1m3.9 3h.1m3.9 3h.1" stroke-width="3" /></svg
+                  >Paku idee</button
+                ><small id="counter">0 / 800</small>
+              </div>
+            </div>
+            <span class="label" id="styleTitle">Pildi stiil</span>
+            <div class="styles" role="group" aria-labelledby="styleTitle"></div>
+            <button class="primary" id="create" disabled>
+              <svg><use href="#spark" /></svg><span id="createText">Loo ja kuva raamil</span>
+            </button>
+            <div class="note">Pildi loob OpenAI. Iga pildipäring on tasuline.</div>
+          </form>
+        </div>
+      </div>
+    </main>
+    <dialog id="toneDialog">
+      <h2>Värvid ja heledus</h2>
+      <img id="sample" alt="Värvide ja heleduse eelvaade" style="filter: url(#draft)" />
+      <div class="row"><label for="brightness">Heledus</label><b id="brightnessValue"></b></div>
+      <input type="range" min="-20" max="24" step="1" id="brightness" value="0" />
+      <div class="row"><label for="saturation">Värviküllastus</label><b id="saturationValue"></b></div>
+      <input type="range" min="-40" max="70" step="1" id="saturation" value="0" />
+      <div class="row"><label for="contrast">Kontrast</label><b id="contrastValue"></b></div>
+      <input type="range" min="-15" max="25" step="1" id="contrast" value="0" />
+      <p>Kehtib kõigile fotodele. Originaalid säilivad. E-paberi kuus värvi võivad eelvaatest erineda.</p>
+      <div class="actions">
+        <button id="resetLight">Algne</button><button id="vivid">Erksam</button
+        ><button class="primary" id="applyLight">Rakenda raamile</button>
+      </div>
+    </dialog>
+    <dialog id="info" aria-labelledby="prefsTitle">
+      <h2 id="prefsTitle">Raami seaded</h2>
+      <div class="prefsLayout">
+        <nav class="prefsNav" aria-label="Seadete jaotised">
+          <button aria-controls="screenPrefs" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="m3 16 6-6 5 5 3-3 4 4" />
+              <circle cx="15" cy="8" r="1" /></svg
+            >Ekraan
+          </button>
+          <button aria-controls="wifiPrefs" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 20h.01" /></svg
+            >Wi-Fi
+          </button>
+          <button aria-controls="devicePrefs" aria-pressed="false">
+            <svg><use href="#gear" /></svg>Seade
+          </button>
+          <button aria-controls="helpPrefs" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01" /></svg
+            >Juhised
+          </button>
+        </nav>
+        <div class="prefsBody">
+          <section id="screenPrefs">
+            <div class="row">
+              <h3>Raami asend</h3>
+              <button class="plain" id="rotate" disabled>
+                <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7" /></svg>Pööra 180°
+              </button>
+            </div>
+            <div id="orientation" role="group" aria-label="Raami asend">
+              <button id="portrait" disabled aria-pressed="true">
+                <i></i><span>Püstine<small>480 × 800</small></span
+                ><svg><use href="#check" /></svg>
+              </button>
+              <button id="landscape" disabled aria-pressed="false">
+                <i></i><span>Rõhtne<small>800 × 480</small></span
+                ><svg><use href="#check" /></svg>
+              </button>
+            </div>
+            <small>Valik määrab ka AI-piltide ja üleslaaditavate fotode kuju.</small>
+            <div class="prefBlock">
+              <div class="row">
+                <label for="slides">Pildi vahetus</label>
+                <select id="slides" disabled>
+                  <option value="0">Väljas</option>
+                  <option value="3">3 min</option>
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">1 tund</option>
+                  <option value="180">3 tundi</option>
+                  <option value="360">6 tundi</option>
+                  <option value="720">12 tundi</option>
+                  <option value="1440">24 tundi</option>
+                </select>
+              </div>
+              <small id="slideHint"></small>
+            </div>
+            <div class="prefBlock">
+              <h3>Sisekliima</h3>
+              <div class="roomCard">
+                <div><small>Temperatuur</small><strong id="roomTemp">—</strong></div>
+                <div><small>Õhuniiskus</small><strong id="roomHumidity">—</strong></div>
+                <button id="climate" disabled>
+                  <span id="toggle">Kuva näidud</span><svg><use href="#arrow" /></svg>
+                </button>
+              </div>
+              <div class="row refreshChoice">
+                <label for="roomMode">Näitude uuendus</label>
+                <select id="roomMode" disabled>
+                  <option value="0">Väljas</option>
+                  <option value="1">10 min · kogu ekraan</option>
+                </select>
+              </div>
+              <small id="roomHint"></small>
+              <button id="measureRoom" class="wide" hidden disabled>Kuva näidud koos fotoga</button>
+            </div>
+          </section>
+          <section id="wifiPrefs" hidden>
+            <h3>Wi-Fi ühendus</h3>
+            <div class="netCard">
+              <div class="row"><strong id="networkName"></strong><span id="wifi"></span></div>
+              <small id="ap"></small>
+            </div>
+            <!-- network-panel -->
+            <details class="wifiHelp">
+              <summary>Uues kohas ühendamine</summary>
+              <small>Hoia ärkvel raamil BOOT 5 sekundit ja vabasta. Ühendu avatud võrguga
+              PhotoPainter-XXXX. Kui seadistus ei avane, mine aadressile http://192.168.4.1.
+              Pärast andmete saatmist kinnita võrk lühikese KEY-vajutusega.</small>
+            </details>
+          </section>
+          <section id="devicePrefs" hidden>
+            <form class="keyCard" id="localForm">
+              <h3><label for="localName">Raami aadress</label></h3>
+              <div class="keyButtons localAddress">
+                <label><input id="localName" maxlength="32" required spellcheck="false"
+                  autocomplete="off" autocapitalize="off" aria-label="Kohalik nimi" /><span>.local</span></label>
+                <button id="saveName" disabled>Salvesta</button>
+              </div>
+              <small id="nameHint" role="status"></small>
+              <small>Alati saad kasutada ka <a href="http://photopainter.local/">photopainter.local</a>.</small>
+            </form>
+            <div class="keyCard">
+              <div class="row"><h3>Püsivara</h3><strong id="version"></strong></div>
+              <small>Raam kontrollib GitHubi kord ööpäevas ja paigaldab uuemad allkirjastatud versioonid automaatselt.</small>
+              <div class="keyButtons"><button id="checkRelease" disabled>Kontrolli kohe</button></div>
+              <small id="releaseState" role="status"></small>
+            </div>
+            <div class="keyCard">
+              <div class="row">
+                <h3>OpenAI API-võti</h3>
+                <span id="keyState"></span>
+              </div>
+              <small>Live, pildiloome ja fotode kirjeldamine kasutavad sama võtit.</small>
+              <div class="keyButtons" id="keyActions">
+                <button id="editKey" disabled>Lisa võti</button>
+                <button id="checkKey" hidden disabled>Kontrolli</button>
+                <button id="removeKey" class="danger" hidden disabled>Eemalda</button>
+              </div>
+              <form id="keyForm" hidden autocomplete="off">
+                <label for="newKey">Uus API-võti</label>
+                <input
+                  id="newKey"
+                  required
+                  type="password"
+                  placeholder="sk-…"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  aria-describedby="keyHelp"
+                />
+                <small id="keyHelp"
+                  >Kasuta ainult usaldatud koduvõrku. Raam kontrollib võtit OpenAI mudeliloendi kaudu. Kui
+                  kontroll ebaõnnestub, jääb senine võti alles.</small
+                >
+                <div class="keyButtons">
+                  <button id="saveKey" class="primary" disabled>Kontrolli ja salvesta</button
+                  ><button type="button" id="cancelKey">Loobu</button>
+                </div>
+              </form>
+              <div id="keyConfirm" hidden>
+                <p>Kas eemaldada võti raamist? Galerii jääb alles. OpenAI kontol jääb võti kehtima.</p>
+                <div class="keyButtons">
+                  <button id="keepKey">Loobu</button
+                  ><button class="danger" id="confirmKeyRemoval">Eemalda võti</button>
+                </div>
+              </div>
+              <small role="status" id="keyResult"></small>
+            </div>
+            <h3>Fotode kirjeldamine</h3>
+            <label class="auto"
+              >Kirjelda uusi fotosid automaatselt<input type="checkbox" id="autoDescribe"
+            /></label>
+            <small
+              >Raam saadab OpenAI-le foto vähendatud koopia. Iga analüüs on tasuline. Pealkirja ja märksõnu
+              saad ise tasuta muuta.</small
+            >
+            <div class="prefBlock">
+              <h3>Raami olek</h3>
+              <dl>
+                <div>
+                  <dt>Toide</dt>
+                  <dd id="power"></dd>
+                </div>
+                <div>
+                  <dt>Salvestusruum</dt>
+                  <dd id="storage"></dd>
+                </div>
+              </dl>
+            </div>
+            <div class="prefBlock">
+              <h3>Viimane häälvestlus</h3>
+              <dl>
+                <div>
+                  <dt>Kestus</dt>
+                  <dd id="duration"></dd>
+                </div>
+                <div>
+                  <dt>Pikim heli saatmise ooteaeg</dt>
+                  <dd id="queue"></dd>
+                </div>
+                <div>
+                  <dt>Helipuhvri tühjenemisi</dt>
+                  <dd id="gaps"></dd>
+                </div>
+              </dl>
+            </div>
+            <div class="prefBlock" id="micReport" hidden>
+              <h3>Viimane mikrofonimõõtmine</h3>
+              <dl>
+                <div>
+                  <dt>Helitöötlus</dt>
+                  <dd id="micMode"></dd>
+                </div>
+                <div>
+                  <dt>Mikrofonid 1 ja 2</dt>
+                  <dd id="micLevels"></dd>
+                </div>
+                <div>
+                  <dt>Töödeldud heli</dt>
+                  <dd id="micOutput"></dd>
+                </div>
+              </dl>
+              <small>Näidud pärinevad viimasest kuulamisvoorust või KEY-nupu mikrofonitestist.</small>
+            </div>
+          </section>
+          <section id="helpPrefs" hidden>
+            <h3>Nupud ja hääljuhtimine</h3>
+            <details open>
+              <summary>KEY · Häälvestlus</summary>
+              <p>
+                Vajuta korraks, et alustada. Raam tervitab sind ühenduse loomise ajal. Räägi pärast piiksu
+                või rohelise tule süttimist. Vastusele saad vahele rääkida. Uus vajutus lõpetab vestluse.
+                Live sulgub ka 15 sekundi vaikuse järel või viie minuti täitudes.
+              </p>
+              <p>
+                Hoia ärkvel raamil KEY kaks sekundit all ja vabasta, et testida mikrofone. Räägi kuus sekundit
+                kahe piiksu vahel. Test ei ava Live’i ega salvesta heli.
+              </p>
+            </details>
+            <details>
+              <summary>BOOT · Fotod ja sisekliima</summary>
+              <p>
+                Üks vajutus näitab järgmist ja kaks vajutust eelmist fotot. Hoia nuppu vähemalt sekund ja lase
+                lahti, et kuvada näidud või taastada foto. Viiesekundiline vajutus avab Wi-Fi seadistuse.
+              </p>
+              <p>
+                Veebis näed värskeid näite. Raam kuvab ühte mõõtmist koos viimase fotoga. Pildi vahetus võtab
+                umbes 30 sekundit ja ekraan vilgub.
+              </p>
+            </details>
+            <details>
+              <summary>PWR ja KEY · Äratus</summary>
+              <p>
+                Akutoitel uinub raam kahe minuti järel. Vajuta äratamiseks korraks PWR või KEY. Raam ühendub
+                ise Wi-Fi-ga.
+              </p>
+            </details>
+            <details>
+              <summary>Fotode otsimine ja kustutamine</summary>
+              <p>
+                Ütle „Näita galeriist merepilti“ või „Kustuta praegu ees olev pilt“. Kustutamiseks kuula
+                kinnitusküsimus lõpuni ja vasta „jah“ või „ei“. Prügikastist saab foto 30 päeva jooksul
+                tagasi.
+              </p>
+            </details>
+            <details>
+              <summary>Milliseid andmeid kasutab AI?</summary>
+              <p>
+                Häälvestluse heli ja pildisoovid saadetakse OpenAI-le. Vastab tehislik hääl. Häälotsing võib
+                kasutada galerii pealkirju ja märksõnu.
+              </p>
+            </details>
+          </section>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="importer">
+      <h2>Lisa foto</h2>
+      <div id="drop">
+        <svg><use href="#add" /></svg>
+        <p>Lohista foto siia või kleebi see klahvidega <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
+        <button id="browse" class="primary">Vali seadmest</button>
+      </div>
+      <input type="file" accept="image/*" id="file" hidden />
+      <p><a href="https://photos.google.com/" target="_blank" rel="noreferrer">Ava Google Photos ↗</a></p>
+      <p>
+        Ava foto ja vali paremklõpsuga „Kopeeri pilt“. Kleebi see siin. Kui kopeerimine pole võimalik, laadi
+        foto alla ja vali see seadmest.
+      </p>
+    </dialog>
+    <dialog id="editor">
+      <h2>Kadreeri foto</h2>
+      <p>Lohista fotot või vähenda suurendust, et kogu pilt ära mahuks.</p>
+      <canvas id="canvas" width="480" height="800"></canvas>
+      <div class="row">
+        <label for="zoom">Suurendus</label><button id="fit" class="plain">Mahuta tervik</button>
+      </div>
+      <input id="zoom" type="range" min="1" max="4" step="any" value="1" />
+      <p id="uploadCost" hidden>
+        Automaatne kirjeldamine on sees. Raam saadab väikese fotokoopia OpenAI-le tasuliseks analüüsiks.
+      </p>
+      <div class="actions">
+        <button id="cancel">Loobu</button><button class="primary" id="send">Saada raamile</button>
+      </div>
+    </dialog>
+    <dialog id="preview">
+      <h2>Foto andmed</h2>
+      <img id="previewPhoto" alt="Valitud foto" />
+      <section id="photoDetails">
+        <div class="row"><label for="title">Pealkiri</label><small id="source"></small></div>
+        <input class="detail" id="title" maxlength="80" placeholder="Lisa pealkiri" />
+        <label for="tags">Märksõnad</label>
+        <input class="detail" id="tags" maxlength="190" placeholder="Näiteks meri, rand, päikeseloojang" />
+        <div class="row">
+          <button id="hint" class="plain">Kasuta pildisoovis</button><button id="editSave">Salvesta</button>
+        </div>
+        <button id="describe" class="plain" hidden>Loo kirjeldus OpenAI-ga · tasuline</button>
+        <small id="editStatus" role="status"></small>
+      </section>
+      <div class="actions">
+        <a class="btn" id="save" download title="Laadi alla" aria-label="Laadi alla"
+          ><svg><use href="#down" /></svg></a
+        ><button class="danger" id="deleteOne" title="Kustuta foto" aria-label="Kustuta foto">
+          <svg><use href="#bin" /></svg></button
+        ><button class="primary" id="show">Saada raamile</button>
+      </div>
+    </dialog>
+    <dialog id="confirm">
+      <h2>Tõstan prügikasti?</h2>
+      <p id="question"></p>
+      <div class="actions">
+        <button id="keep">Loobu</button><button class="danger" id="erase">Tõsta prügikasti</button>
+      </div>
+    </dialog>
+    <script src="frame.js"></script>
+    <script src="tweetnacl.min.js"></script>
+    <script src="seal.js"></script>
+    <script src="key.js"></script>
+    <script src="wifi.js"></script>
+    <script src="settings.js"></script>
+    <script src="gallery.js"></script>
+    <script src="editor.js"></script>
+    <script>
+      locks();
+      refresh();
+    </script>
+  </body>
+</html>

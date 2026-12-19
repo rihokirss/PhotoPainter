@@ -1,0 +1,301 @@
+const $ = (id) => document.getElementById(id),
+  promptBox = $('prompt'),
+  editor = $('editor'),
+  canvas = $('canvas'),
+  ctx = canvas.getContext('2d');
+const imgUrl = (id) => '/api/photo?id=' + id;
+const tick = '<span class="check"><svg><use href="#check"/></svg></span>';
+const styles = ['Foto', 'Akvarell', 'Õlimaal', 'Illustratsioon'];
+const ideas = [
+  'Kaks sookurge rabajärve ääres, madal hommikuudu ja kuldne päikesetõus',
+  'Punane tuletorn Saaremaa kivisel rannikul, türkiissinine meri ja valged kajakad',
+  'Lumekakk männipuul, taustal tähine taevas ja rohelised virmalised',
+  'Õitsev õunapuu vana talumaja kõrval, päikeseline maikuu õhtu',
+  'Terve uudishimulik rebane sammub üle suvise lilleaasa, pehme õhtuvalgus',
+];
+let style = 0,
+  latest = null,
+  pending = false,
+  offline = true,
+  poll,
+  generation = 0,
+  warning = '',
+  key = '',
+  lastIdea = -1;
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  const title = dialog.querySelector('h2'),
+    row = document.createElement('div'),
+    b = document.createElement('button');
+  row.className = 'row';
+  b.className = 'icon';
+  b.innerHTML = '<svg><use href="#close"/></svg>';
+  b.setAttribute('aria-label', 'Sulge');
+  b.onclick = () => dialog.close();
+  dialog.prepend(row);
+  row.append(title, b);
+}
+styles.forEach((text, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'style';
+  b.innerHTML = '<i>' + tick + '</i>';
+  b.append(text);
+  b.setAttribute('aria-pressed', i === 0);
+  b.onclick = () => {
+    style = i;
+    document.querySelectorAll('.style').forEach((el, j) => el.setAttribute('aria-pressed', j === i));
+  };
+  document.querySelector('.styles').append(b);
+});
+function count() {
+  $('counter').textContent = promptBox.value.length + ' / 800';
+  promptBox.setCustomValidity('');
+}
+promptBox.oninput = count;
+$('idea').onclick = () => {
+  let n;
+  do n = Math.floor(Math.random() * ideas.length);
+  while (n === lastIdea);
+  lastIdea = n;
+  promptBox.value = ideas[n];
+  count();
+  promptBox.focus();
+};
+function locked() {
+  return offline || pending || !latest || latest.busy;
+}
+function protect(id) {
+  return !id || id === latest?.id;
+}
+const toneKeys = ['brightness', 'saturation', 'contrast'];
+function locks() {
+  const lock = locked();
+  for (const id of ['rotate', 'climate', 'send', 'remove', 'erase', 'deleteOne']) $(id).disabled = lock;
+  $('create').disabled = lock || !latest?.aiReady;
+  $('erase').disabled = lock || !latest?.timeReady;
+  $('autoDescribe').disabled = lock;
+  lockSettings(lock);
+  lockDetails(lock);
+  $('manage').disabled = !latest?.count || pending;
+  $('trash').disabled = !latest;
+  const blank = !latest?.id && !latest?.climate;
+  $('expand').disabled = $('framePhoto').disabled = $('details').disabled = blank && !candidate;
+  $('sendPick').disabled = lock || !candidate;
+  for (const b of document.querySelectorAll('.favorite,.restore')) b.disabled = lock;
+  $('rotate').disabled = lock || blank;
+  $('climate').disabled = lock || (!latest?.id && latest?.climate);
+  $('light').disabled = lock || latest?.climate || blank;
+  $('applyLight').disabled =
+    lock || latest?.climate || toneKeys.every((k) => Number($(k).value) === latest?.[k]);
+  $('show').disabled = lock || (previewId === latest?.id && !latest?.climate) || previewId === 'room';
+  const current = !!previewId && previewId === latest?.id;
+  $('deleteOne').hidden =
+    !previewId || previewId === 'room' || (current && (latest.climate || latest.count < 2));
+  $('deleteOne').disabled = lock || !latest?.timeReady || !details.has(previewId);
+  $('show').textContent =
+    previewId === 'room' || (current && !latest?.climate) ? 'Juba raamil' : 'Saada raamile';
+  $('remove').disabled = lock || !latest?.timeReady || !selected.size;
+  $('remove').querySelector('span').textContent =
+    'Kustuta' + (selected.size ? ' (' + selected.size + ')' : '');
+  $('createText').textContent =
+    latest?.state === 'Loon pilti'
+      ? 'Loon pilti…'
+      : latest?.state === 'Ekraan uueneb'
+        ? 'Ekraan uueneb…'
+        : pending
+          ? 'Saadan…'
+          : 'Loo ja kuva raamil';
+}
+function message() {
+  let text = warning || '';
+  if (offline) text = 'Raam pole võrgus. Kui raam magab, vajuta korraks PWR või KEY.';
+  else if (latest?.busy)
+    text =
+      latest.state === 'Loon pilti'
+        ? 'Loon pilti. Valmis foto ilmub automaatselt raamile.'
+        : latest.state === 'Ekraan uueneb'
+          ? 'Ekraan uueneb. See võtab umbes 30 sekundit.'
+          : latest.state;
+  else if (!text && (latest?.error || latest?.state?.startsWith('Mikrofonid '))) text = latest.state;
+  else if (!text && latest && !latest.keySet)
+    text = 'OpenAI kasutamiseks lisa API-võti raami seadetes jaotises „Seade“.';
+  else if (!text && latest && !latest.aiReady)
+    text = latest.timeReady ? 'Kontrolli API võtit ja salvestusruumi.' : 'Ootan võrgukella…';
+  $('message').textContent = text;
+  $('message').classList.toggle('bad', !!(offline || warning || latest?.error));
+}
+function warn(msg) {
+  warning = msg;
+  message();
+}
+function display(s) {
+  const old = latest;
+  latest = s;
+  offline = false;
+  $('online').textContent = 'Ühendatud';
+  $('online').classList.remove('off');
+  if (!old || old.id !== s.id || old.climate !== s.climate) candidate = null;
+  if (!old || toneKeys.some((k) => old[k] !== s[k])) curve('tone', s);
+  document.body.classList.toggle('landscape', !!s.wide);
+  displaySettings(s);
+  if (s.climate && (old?.roomAt !== s.roomAt || old?.wide !== s.wide || old?.roomPhoto !== s.roomPhoto))
+    $('current').removeAttribute('src');
+  renderStage();
+  $('toggle').textContent = s.climate ? 'Taasta foto' : 'Kuva näidud';
+  $('autoDescribe').checked = !!s.autoDescribe;
+  $('uploadCost').hidden = !s.autoDescribe || !s.keySet;
+  $('queue').textContent = s.queueMs == null ? '—' : s.queueMs + ' ms';
+  $('gaps').textContent = s.audioGaps ?? '—';
+  const mic = s.mic;
+  $('micReport').hidden = mic?.p90?.length !== 3;
+  if (!$('micReport').hidden) {
+    $('micMode').textContent = mic.dsp ? 'Kajasummutus ja müravähendus' : 'Üks mikrofon';
+    $('micLevels').textContent = mic.p90[0] + ' / ' + mic.p90[1] + ' dBFS';
+    $('micOutput').textContent = mic.p90[2] + ' dBFS';
+  }
+  const nextKey = [s.revision, s.count, s.trashCount, ...s.photos].join('|');
+  if (!old || key !== nextKey) {
+    key = nextKey;
+    selected.clear();
+    loadCatalog(s);
+  } else if (old.id !== s.id || old.climate !== s.climate) {
+    selected.delete(s.id);
+    drawGallery();
+  }
+
+  $('temp').textContent = s.temperature == null ? '—' : s.temperature.toFixed(1).replace('.', ',') + ' °C';
+  $('humidity').textContent = s.humidity == null ? '—' : Math.round(s.humidity) + ' %';
+  $('roomTemp').textContent = $('temp').textContent;
+  $('roomHumidity').textContent = $('humidity').textContent;
+  $('battery').textContent = s.battery >= 0 ? s.battery + '%' : 'USB';
+  $('level').setAttribute('width', (12 * Math.max(0, s.battery)) / 100);
+  $('power').textContent =
+    [s.usb ? 'USB' : '', s.battery >= 0 ? 'Aku ' + s.battery + ' %' : ''].filter(Boolean).join(' · ') || '—';
+  $('wifi').textContent = s.rssi ? s.rssi + ' dBm' : 'Ühendatud';
+  $('ap').textContent = s.ap ? '…' + s.ap + ' · kanal ' + s.channel : '—';
+  $('storage').textContent = s.sd ? 'microSD' : 'Sisemälu';
+  $('duration').textContent = s.seconds
+    ? Math.floor(s.seconds / 60) + ' min ' + (s.seconds % 60) + ' s'
+    : '—';
+  locks();
+  message();
+}
+async function refresh() {
+  clearTimeout(poll);
+  const index = ++generation;
+  try {
+    const res = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout(11000) });
+    if (!res.ok) throw Error();
+    const s = await res.json();
+    if (index !== generation) return;
+    display(s);
+  } catch {
+    if (index !== generation) return;
+    offline = true;
+    $('online').classList.add('off');
+    $('online').textContent = 'Ühenduseta';
+    locks();
+    message();
+  }
+  poll = setTimeout(refresh, latest?.busy || pending ? 1600 : 5500);
+}
+async function request(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'X-Painter': '1' },
+    body,
+    signal: AbortSignal.timeout(35000),
+  });
+  if (!res.ok) throw Error(await res.text());
+}
+async function submit(task) {
+  if (locked()) return;
+  ++generation;
+  clearTimeout(poll);
+  pending = true;
+  warning = '';
+  locks();
+  message();
+  try {
+    await task();
+    await new Promise((r) => setTimeout(r, 350));
+  } catch (e) {
+    warning =
+      e.name === 'TypeError' || e.name === 'TimeoutError'
+        ? 'Ühendus katkes. Kontrolli raami olekut enne uuesti saatmist.'
+        : e.message;
+  } finally {
+    pending = false;
+    await refresh();
+  }
+}
+function post(path, body) {
+  return submit(() => request(path, body));
+}
+$('composer').onsubmit = (e) => {
+  e.preventDefault();
+  const text = promptBox.value.trim();
+  if (locked() || !latest.aiReady) return;
+  if (!text || new TextEncoder().encode(text).length > 1990) {
+    promptBox.setCustomValidity(text ? 'Pildisoov on liiga pikk. Lühenda seda veidi.' : 'Kirjuta pildisoov.');
+    return promptBox.reportValidity();
+  }
+  post('/api/generate', text + '\nSoovitud stiil: ' + styles[style] + '.');
+};
+promptBox.onkeydown = (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('composer').requestSubmit();
+};
+function curve(id, { brightness = 0, saturation = 0, contrast = 0 }) {
+  const table = Array.from({ length: 33 }, (_, i) => {
+    const x = i / 32,
+      v = x + brightness * 0.04 * x * (1 - x);
+    return Math.min(1, Math.max(0, 0.5 + (v - 0.5) * (1 + contrast / 100)));
+  }).join(' ');
+  $(id)
+    .querySelectorAll('feComponentTransfer > *')
+    .forEach((node) => node.setAttribute('tableValues', table));
+  $(id)
+    .querySelector('feColorMatrix')
+    .setAttribute('values', 1 + saturation / 100);
+}
+function changeLight() {
+  const tone = {};
+  for (const k of toneKeys) {
+    const v = (tone[k] = Number($(k).value));
+    $(k + 'Value').textContent = (v > 0 ? '+' : '') + v + ' %';
+  }
+  curve('draft', tone);
+  locks();
+}
+function preset(values) {
+  for (const k of toneKeys) $(k).value = values[k] || 0;
+  changeLight();
+}
+$('light').onclick = () => {
+  $('sample').src = imgUrl(latest.id);
+  $('sample').style.transform = $('current').style.transform;
+  preset(latest);
+  $('toneDialog').showModal();
+};
+for (const k of toneKeys) $(k).oninput = changeLight;
+$('resetLight').onclick = () => preset({});
+$('vivid').onclick = () => preset({ brightness: Number($('brightness').value), saturation: 32, contrast: 8 });
+$('applyLight').onclick = () => {
+  $('toneDialog').close();
+  post(
+    '/api/brightness?id=' +
+      (Number($('brightness').value) + 20) +
+      '&sat=' +
+      $('saturation').value +
+      '&contrast=' +
+      $('contrast').value,
+  );
+};
+for (const action of ['climate', 'rotate'])
+  $(action).onclick = () => {
+    $('info').close();
+    post('/api/' + action);
+  };
+
+$('autoDescribe').onchange = () => post('/api/auto?id=' + Number($('autoDescribe').checked));

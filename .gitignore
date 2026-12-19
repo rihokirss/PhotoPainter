@@ -1,0 +1,14 @@
+.pio/
+.venv/
+__pycache__/
+node_modules/
+.env
+.env.*
+update-key.pem
+factory-flash*.bin
+*.key
+*private*.pem
+*.p12
+*.pfx
+*.dmp
+coredump*

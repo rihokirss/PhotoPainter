@@ -1,0 +1,39 @@
+#pragma once
+#include "photo.h"
+#include <atomic>
+
+enum class Action {
+    Show,
+    Rotate,
+    Upload,
+    Generate,
+    Climate,
+    MeasureRoom,
+    RoomMode,
+    Orientation,
+    Slides,
+    Wifi,
+    ScanWifi,
+    LocalName,
+    CheckRelease,
+    ForgetWifi,
+    JoinSaved,
+    SetKey,
+    RemoveKey,
+    CheckKey,
+    Brightness,
+    Describe,
+    AutoDescribe,
+    TrashCurrent
+};
+struct Job {
+    Action action;
+    uint32_t id;
+    uint8_t *payload; // Owned by the consumer after successful queue insertion.
+    size_t size;
+    PhotoTone tone;
+};
+
+extern std::atomic<bool> busy, galleryChanged;
+extern std::atomic<uint32_t> lastActivity;
+bool takeJob(Job &job);

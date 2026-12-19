@@ -1,0 +1,42 @@
+#pragma once
+#include <Arduino.h>
+
+constexpr int keyPin = 4;
+constexpr int bootPin = 0;
+constexpr int greenPin = 42;
+constexpr int redPin = 45;
+
+struct Readings {
+    float temperature = NAN;
+    float humidity = NAN;
+    int battery = -1;
+    bool usb = true;
+};
+
+void boardBegin();
+const char *boardWakeReason();
+void enableButtonWake();
+bool panelSupplyReady();
+void printSupply();
+Readings measure();
+bool audioBegin(bool enhance = true);
+void audioEnd();
+void resetMicStats();
+uint32_t lastProcessingUs();
+size_t recordMono(int16_t (&samples)[480]);
+void speakMono(const int16_t *samples, size_t count);
+#ifdef PHOTOPAINTER_AUDIO_DIAGNOSTICS
+void testSpeaker();
+void testDuplex();
+#endif
+void playCue();
+bool testMicrophones();
+struct MicReport {
+    bool dsp = false;
+    uint32_t blocks = 0, clipped[2]{};
+    int quiet[3]{}, loud[3]{}, peak[3]{};
+    int correlation = 0, gain[2]{};
+};
+extern MicReport micReport;
+void startMicMeter();
+void finishMicMeter();

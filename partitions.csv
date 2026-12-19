@@ -1,0 +1,8 @@
+# Name, Type, SubType, Offset, Size
+factory, app, factory, 0x10000, 0x3f0000
+otadata, data, ota, 0x400000, 0x2000
+ota_0, app, ota_0, 0x410000, 0x270000
+ota_1, app, ota_1, 0x680000, 0x270000
+nvs, data, nvs, 0x900000, 0x10000
+spiffs, data, spiffs, 0xa00000, 0x500000
+coredump, data, coredump, 0xff0000, 0x10000

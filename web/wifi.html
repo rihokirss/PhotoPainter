@@ -1,0 +1,33 @@
+<div class="wireless">
+  <div class="netHead">
+    <strong>Võrgud · 2,4 GHz</strong>
+    <button id="scanWifi" type="button">Otsi uuesti</button>
+  </div>
+  <div id="wifiList"></div>
+  <small id="scanNote" role="status"></small>
+  <button type="button" class="netLink" id="manualWifi">+ Peidetud võrk</button>
+  <form id="networkForm" autocomplete="off" hidden>
+    <div class="netHead">
+      <strong id="chosenWifi"></strong>
+      <button type="button" class="netLink" id="closeWifi">Sulge</button>
+    </div>
+    <label for="ssid" id="ssidLabel">Võrgu nimi</label>
+    <input id="ssid" required maxlength="32" spellcheck="false" autocapitalize="off" autocomplete="off" />
+    <label for="wifiPass">Wi-Fi parool</label>
+    <input
+      id="wifiPass"
+      required
+      type="password"
+      minlength="8"
+      maxlength="63"
+      autocomplete="new-password"
+      placeholder="Vähemalt 8 märki"
+    />
+    <button class="wide primary" id="joinWifi">Ühenda võrguga</button>
+  </form>
+  <small id="networkResult" role="status"></small>
+  <details id="remembered" hidden>
+    <summary>Salvestatud võrgud <span id="savedNumber"></span></summary>
+    <div id="savedList"></div>
+  </details>
+</div>

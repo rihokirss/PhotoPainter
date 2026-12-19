@@ -1,0 +1,347 @@
+#include "frame.h"
+#include "slideshow.h"
+#include "portal.h"
+#include <ESPmDNS.h>
+#include "local_name.h"
+#include "release.h"
+
+namespace {
+// Keep a pending photo deadline across an earlier update-only wake.
+RTC_DATA_ATTR uint32_t panelDue = 0;
+RTC_DATA_ATTR bool updateWake = false;
+} // namespace
+
+void Frame::printStatus() {
+    printSupply();
+    Serial.printf("ip=%s wifi=%d battery=%d usb=%d temp=%.1f RH=%.1f SD=%d heap=%u PSRAM=%u time=%ld\n",
+                  WiFi.localIP().toString().c_str(), WiFi.status(), readings.battery, readings.usb,
+                  readings.temperature, readings.humidity, gallery.hasCard(), ESP.getFreeHeap(),
+                  ESP.getFreePsram(), long(time(nullptr)));
+}
+
+void Frame::serialControl() {
+    if (!Serial.available()) return;
+    String line = Serial.readStringUntil('\n');
+    if (line == "status") printStatus();
+#ifdef PHOTOPAINTER_AUDIO_DIAGNOSTICS
+    if ((line == "speaker" || line == "duplex") && !busy.exchange(true)) {
+        const bool duplex = line == "duplex";
+        if (audioBegin(duplex)) {
+            if (duplex)
+                testDuplex();
+            else
+                testSpeaker();
+            audioEnd();
+            Serial.printf("Audio done heap=%u\n", ESP.getFreeHeap());
+        }
+        busy = false;
+    }
+#endif
+    if (line.startsWith("setup ")) {
+        StaticJsonDocument<768> doc;
+        if (deserializeJson(doc, line.c_str() + 6)) return;
+        String ssid = doc["ssid"] | "";
+        String password = doc["password"] | "";
+        String token = doc["token"] | "";
+        if (!ssid.length() || ssid.length() > 32 || password.length() > 63 || !token.startsWith("sk-") ||
+            token.length() > 300 || token.indexOf('\r') >= 0 || token.indexOf('\n') >= 0)
+            return;
+        if (prefs.putString("ssid", ssid) && prefs.putString("password", password) &&
+            prefs.putString("token", token)) {
+            if (prefs.isKey("profiles")) prefs.remove("profiles");
+            if (prefs.isKey("network")) prefs.remove("network");
+            Serial.println("Configured");
+            delay(150);
+            ESP.restart();
+        }
+    }
+}
+
+bool Frame::clockReady() {
+    return time(nullptr) >= 1700000000;
+}
+
+void Frame::updateStatus() {
+    DynamicJsonDocument status(4096);
+    status["state"] = state;
+    status["wake"] = boardWakeReason();
+    status["busy"] = busy.load();
+    status["error"] = failed;
+    status["id"] = gallery.selected();
+    status["firmware"] = release::identity;
+    status["lastCheck"] = lastCheck;
+    status["updateResult"] = updateResult;
+    status["localName"] = localName;
+    status["mdns"] = bool(advertisedIP);
+    status["wide"] = gallery.isWide();
+    status["slideMinutes"] = slideMinutes;
+    status["slidesPaused"] = slideMinutes && !gallery.canSlide();
+    const auto room = gallery.climate();
+    status["roomMode"] = int(roomAuto);
+    status["roomPhoto"] = room.valid == roomWithPhoto;
+    status["roomAt"] = room.date;
+    status["flip"] = gallery.flipped;
+    const auto tone = gallery.tone();
+    status["brightness"] = int(tone.brightness);
+    status["contrast"] = int(tone.contrast);
+    status["saturation"] = int(tone.saturation);
+    status["sd"] = gallery.hasCard();
+    status["battery"] = readings.battery;
+    status["usb"] = readings.usb;
+    status["temperature"] = readings.temperature;
+    status["humidity"] = readings.humidity;
+    status["rssi"] = WiFi.RSSI();
+    if (WiFi.isConnected()) {
+        status["ssid"] = WiFi.SSID();
+        status["ap"] = WiFi.BSSIDstr().substring(12);
+        status["channel"] = WiFi.channel();
+    }
+    status["seconds"] = lastSeconds;
+    status["audioGaps"] = audioGaps;
+    status["gapRxMs"] = gapRxMs;
+    status["gapDspUs"] = gapDspUs;
+    status["maxDspUs"] = maxDspUs;
+    status["queueMs"] = queueMs;
+    status["duplexMs"] = duplexMs;
+    status["autoDescribe"] = autoDescribe;
+    status["revision"] = gallery.revision();
+    status["trashCount"] = gallery.trashCount();
+    status["live"] = startedLive != 0;
+    if (lastStart.local) {
+        auto timing = status.createNestedObject("voiceStartMs");
+        timing["wifi"] = lastStart.wifi;
+        timing["context"] = lastStart.context;
+        timing["local"] = lastStart.local;
+        timing["greeting"] = lastStart.greeting;
+        timing["cue"] = lastStart.cue;
+        timing["connected"] = lastStart.connected;
+        timing["ready"] = lastStart.ready;
+        timing["firstPacket"] = lastStart.firstPacket;
+        timing["speech"] = lastStart.speech;
+    }
+    status["timeReady"] = clockReady();
+    status["keySet"] = !apiKey.isEmpty();
+    status["keyResult"] = keyResult;
+    status["keyError"] = keyError;
+    status["keyRevision"] = keyRevision;
+    status["aiReady"] = !apiKey.isEmpty() && clockReady() && gallery.writable();
+    status["climate"] = bool(gallery.climate().valid);
+    status["count"] = gallery.list(status.createNestedArray("photos"));
+    if (micReport.blocks) {
+        auto mic = status.createNestedObject("mic");
+        mic["blocks"] = micReport.blocks;
+        mic["dsp"] = micReport.dsp;
+        mic["corr"] = micReport.correlation;
+        copyArray(micReport.quiet, mic.createNestedArray("p10"));
+        copyArray(micReport.loud, mic.createNestedArray("p90"));
+        copyArray(micReport.peak, mic.createNestedArray("peak"));
+        copyArray(micReport.clipped, mic.createNestedArray("clip"));
+        copyArray(micReport.gain, mic.createNestedArray("pga"));
+    }
+    String json;
+    serializeJson(status, json);
+    publishStatus(json);
+}
+
+void Frame::setState(const char *message, bool error) {
+    state = message;
+    failed = error;
+    digitalWrite(redPin, failed ? LOW : HIGH);
+    Serial.println(message);
+    updateStatus();
+}
+
+void Frame::finish(const char *error) {
+    lastActivity = millis();
+    busy = false;
+    setState(error ? error : "Valmis", error != nullptr);
+}
+
+void Frame::setup() {
+    Serial.begin(115200);
+    Serial.setTimeout(1500);
+    delay(1000);
+    boardBegin();
+    prefs.begin("painter");
+    lastCheck = prefs.getUInt("lastCheck", 0);
+    localName = prefs.getString("localName", "raam");
+    if (!validLocalName(localName.c_str())) localName = "raam";
+    readings = measure();
+    lastSeconds = prefs.getUInt("duration", 0);
+    autoDescribe = prefs.getBool("autoDescribe", false);
+    gallery.begin(prefs);
+    panel::begin();
+    // A retired experimental setting must never opt users into full flashes.
+    roomAuto = prefs.getUChar("roomMode", 0) == 1;
+    setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4", 1);
+    tzset();
+    slideMinutes = prefs.getUInt("slideMin", 0);
+    if (!slideshow::valid(slideMinutes)) slideMinutes = 0;
+    // A daily update wake must not advance the slideshow. Ordinary panel
+    // wakes can still return to sleep before starting Wi-Fi.
+    scheduleStart = millis();
+    const bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+    const auto now = uint32_t(time(nullptr));
+    if (timer && updateWake && intervalMinutes() && panelDue > now) {
+        const uint32_t interval = intervalMinutes() * 60;
+        scheduleStart -= (interval - std::min(interval, panelDue - now)) * 1000;
+    } else if (timer && intervalMinutes() && digitalRead(keyPin) && digitalRead(bootPin)) {
+        if (const auto error = runScheduled()) {
+            state = error;
+            failed = true;
+        } else {
+            readings = measure();
+            if (!readings.usb && digitalRead(keyPin) &&
+                !(clockReady() && !release::untilCheck(time(nullptr), lastCheck) &&
+                  release::powered(false, readings.battery)))
+                sleepNow();
+        }
+    }
+    connectWifi();
+    printStatus();
+    if (!startPortal(gallery)) setState("Veebiserveri viga", true);
+    lastActivity = millis();
+    updateStatus();
+    const auto cause = esp_sleep_get_wakeup_cause();
+    wakeHeld = cause == ESP_SLEEP_WAKEUP_EXT0 || cause == ESP_SLEEP_WAKEUP_EXT1;
+}
+
+uint32_t Frame::intervalMinutes() const {
+    if (gallery.climate().valid) return roomAuto ? 10 : 0;
+    return slideMinutes && gallery.canSlide() ? slideMinutes : 0;
+}
+
+const char *Frame::runScheduled() {
+    scheduleStart = millis();
+    if (gallery.climate().valid) {
+        readings = measure();
+        if (!isfinite(readings.temperature) || !isfinite(readings.humidity) || !clockReady())
+            return "Näitude uuendamiseks puudub kellaaeg või mõõtmine";
+        const auto next = sampleRoom(readings.temperature, readings.humidity);
+        if (gallery.showClimate(next)) return nullptr;
+        roomAuto = false;
+        prefs.putUChar("roomMode", 0);
+        return "Näitude värskendus ebaõnnestus. Automaatika peatatud.";
+    }
+    const auto next = gallery.step(1);
+    const bool ok = next && gallery.show(next);
+    scheduleStart = millis();
+    if (ok) return nullptr;
+    slideMinutes = 0;
+    prefs.putUInt("slideMin", 0);
+    return "Pildi vahetus ebaõnnestus. Slaidiesitus peatatud.";
+}
+
+void Frame::sleepNow() {
+    digitalWrite(greenPin, HIGH);
+    digitalWrite(redPin, HIGH);
+    enableButtonWake();
+    const uint32_t now = time(nullptr);
+    const auto interval = intervalMinutes();
+    uint32_t delayMs =
+        interval ? std::max(1000u, slideshow::remaining(interval, scheduleStart, millis())) : 0;
+    panelDue = interval ? now + (delayMs + 999) / 1000 : 0;
+    updateWake = false;
+    if ((networks.count || prefs.isKey("profiles") || prefs.isKey("network") || prefs.isKey("ssid")) &&
+        release::powered(readings.usb, readings.battery)) {
+        // With no clock or no reachable LAN, retry tomorrow, not on a tight wake loop.
+        const uint32_t remaining = clockReady() ? release::untilCheck(now, lastCheck) : 0;
+        const uint32_t checkMs = (remaining ? remaining : release::day) * 1000;
+        if (!delayMs || checkMs < delayMs) {
+            delayMs = checkMs;
+            updateWake = true;
+        }
+    }
+    if (delayMs) esp_sleep_enable_timer_wakeup(uint64_t(delayMs) * 1000);
+    esp_deep_sleep_start();
+}
+
+bool Frame::advertise() {
+    MDNS.end();
+    advertisedIP = 0;
+    const uint32_t address = WiFi.localIP();
+    if (!address || !MDNS.begin("photopainter")) return false;
+    MDNS.addService("http", "tcp", 80);
+    mdns_ip_addr_t ip{};
+    ip.addr.type = ESP_IPADDR_TYPE_V4;
+    ip.addr.u_addr.ip4.addr = address;
+    if (mdns_delegate_hostname_add(localName.c_str(), &ip) != ESP_OK) return false;
+    advertisedIP = address;
+    return true;
+}
+
+void Frame::loop() {
+    serialControl();
+    static uint32_t lastSensors, lastReconnect;
+    const auto now = millis();
+    static uint32_t mdnsAttempt;
+    if (WiFi.isConnected() != online ||
+        (online && advertisedIP != uint32_t(WiFi.localIP()) && now - mdnsAttempt >= 10000)) {
+        online = WiFi.isConnected();
+        lastReconnect = now;
+        if (online) {
+            triedNetworks = 0;
+            mdnsAttempt = now;
+            advertise();
+            printStatus();
+        } else {
+            MDNS.end();
+            advertisedIP = 0;
+        }
+        updateStatus();
+    }
+    if (!online && !busy && now - lastReconnect > 20000) {
+        lastReconnect = now;
+        recoverWifi();
+    }
+    static uint32_t checkedTrash;
+    if (clockReady() && (!checkedTrash || now - checkedTrash >= 3600000) && !busy.exchange(true)) {
+        checkedTrash = now;
+        if (gallery.purgeExpired()) galleryChanged = true;
+        busy = false;
+    }
+    if (galleryChanged.exchange(false)) updateStatus();
+    if (now - lastSensors > 10000) {
+        lastSensors = now;
+        readings = measure();
+        updateStatus();
+    }
+    Job job;
+    if (takeJob(job)) showJob(job);
+    if (wakeHeld) {
+        if (digitalRead(keyPin)) wakeHeld = false;
+    } else
+        buttons();
+
+    static uint32_t lastScheduleCheck;
+    const auto check = millis();
+    if ((slideMinutes || roomAuto) && check - lastScheduleCheck >= 1000 && digitalRead(keyPin) &&
+        digitalRead(bootPin) && !busy.load()) {
+        lastScheduleCheck = check;
+        const auto interval = intervalMinutes();
+        if (interval && !slideshow::remaining(interval, scheduleStart, check) && !busy.exchange(true)) {
+            setState("Ekraan uueneb");
+            finish(runScheduled());
+        }
+    }
+    if (!busy && digitalRead(keyPin) && digitalRead(bootPin)) gallery.warmVoiceHints();
+    const auto inactive = millis() - lastActivity.load();
+    roaming.poll(online && digitalRead(keyPin) && digitalRead(bootPin) && (readings.usb || inactive < 110000),
+                 busy, inactive > 10000);
+
+    if (online && !busy && inactive >= 30000 && digitalRead(keyPin) && digitalRead(bootPin) && clockReady() &&
+        !release::untilCheck(time(nullptr), lastCheck) && release::powered(readings.usb, readings.battery) &&
+        !busy.exchange(true)) {
+        checkRelease();
+    }
+    if (!readings.usb && digitalRead(keyPin) && millis() - lastActivity.load() > 120000 &&
+        !busy.exchange(true)) {
+        readings = measure();
+        if (!readings.usb) {
+            WiFi.mode(WIFI_OFF);
+            sleepNow();
+        }
+        busy = false;
+    }
+    delay(5);
+}

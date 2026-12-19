@@ -1,0 +1,448 @@
+// Run from the repository root. No hardware, API key or paid calls required.
+const nacl = require('../web/tweetnacl.min.js');
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { gunzipSync } = require('node:zlib');
+const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString();
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+  try {
+    const p = await browser.newPage({ viewport: { width: 1366, height: 935 } });
+    const errors = [],
+      posts = [];
+    p.setDefaultTimeout(5000);
+    p.on('pageerror', (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    const rows = Array.from({ length: 15 }, (_, i) => ({
+      id: 15 - i,
+      title: i === 14 ? 'Jõuluvana mäel' : 'Merevaade ' + (15 - i),
+      tags: i === 14 ? 'märts, lumi' : 'meri, rand',
+      ai: true,
+    }));
+    const trash = [];
+    const status = {
+      localName: 'raam',
+      mdns: true,
+      firmware: 'PhotoPainter-S3/v1.0.0',
+      wide: false,
+      slideMinutes: 0,
+      ssid: 'Testvõrk',
+      roomMode: 0,
+      trashCount: 0,
+      id: 15,
+      state: 'Valmis',
+      photos: rows.slice(0, 12).map((r) => r.id),
+      count: rows.length,
+      revision: 0,
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      busy: false,
+      keySet: true,
+      keyRevision: 0,
+      aiReady: true,
+      autoDescribe: true,
+      timeReady: true,
+      mic: { dsp: true, p90: [-41, -38, -23] },
+      temperature: 23,
+      humidity: 43,
+    };
+    let challenge, wifiKey;
+    const networks = {
+      revision: 0,
+      saved: ['Testvõrk', 'Suvila'],
+      aps: [
+        { name: 'Testvõrk', rssi: -68, channel: 1, ap: '11:22', supported: true },
+        { name: 'Testvõrk', rssi: -55, channel: 6, ap: '11:33', supported: true },
+        { name: 'Uus võrk', rssi: -64, channel: 11, ap: '22:33', supported: true },
+        { name: '<b>Võrk</b>', rssi: -78, channel: 1, ap: '11:44', supported: false },
+      ],
+    };
+    const dummyKey = 'sk-' + 'x'.repeat(32);
+    const rejectedKey = 'sk-' + 'y'.repeat(32);
+    const keyActions = [];
+    await p.route('**/*', async (r) => {
+      const u = new URL(r.request().url()),
+        id = Number(u.searchParams.get('id'));
+      const path = u.pathname;
+      if (path === '/api/networks') return r.fulfill({ json: networks });
+      if (path === '/api/scan') {
+        networks.revision++;
+        return r.fulfill({ status: 202, body: 'OK' });
+      }
+      if (path === '/api/wifi' && r.request().method() === 'GET') {
+        wifiKey = nacl.box.keyPair();
+        return r.fulfill({ body: Buffer.from(wifiKey.publicKey), contentType: 'application/octet-stream' });
+      }
+      if (path === '/api/openai-key') {
+        assert.equal(u.search, '');
+        if (r.request().method() === 'GET') {
+          challenge = nacl.box.keyPair();
+          return r.fulfill({
+            contentType: 'application/octet-stream',
+            body: Buffer.from(challenge.publicKey),
+          });
+        }
+        const body = r.request().postDataBuffer();
+        assert.equal(r.request().headers()['x-painter'], '1');
+        assert(!body.includes(dummyKey) && !body.includes(rejectedKey));
+        const op = Buffer.from(
+          nacl.box.open(body.subarray(56), body.subarray(32, 56), body.subarray(0, 32), challenge.secretKey),
+        ).toString();
+        challenge = null;
+        assert([dummyKey, rejectedKey, 'check', 'remove'].includes(op));
+        keyActions.push(op);
+        status.keyError = op === rejectedKey;
+        status.keyResult = status.keyError ? 'Vigane võti' : 'Valmis';
+        if (op === 'remove' || op === dummyKey) status.keySet = status.aiReady = op === dummyKey;
+        status.keyRevision++;
+        return r.fulfill({ status: 202, body: 'OK' });
+      }
+      if (r.request().method() === 'POST') {
+        if (path === '/api/local-name') {
+          status.localName = r.request().postData();
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/check-release') {
+          status.updateResult = 'Uusim versioon on kasutusel';
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        posts.push(path);
+        if (path === '/api/forget') {
+          assert.equal(r.request().postData(), 'Suvila');
+          networks.saved = networks.saved.filter((name) => name !== 'Suvila');
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/rejoin') {
+          assert.equal(r.request().postData(), 'Testvõrk');
+          status.ssid = 'Testvõrk';
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/wifi') {
+          assert.equal(u.search, '');
+          const body = r.request().postDataBuffer();
+          assert(!body.includes('Test 123!'));
+          assert.equal(
+            Buffer.from(
+              nacl.box.open(
+                body.subarray(56),
+                body.subarray(32, 56),
+                body.subarray(0, 32),
+                wifiKey.secretKey,
+              ),
+            ).toString(),
+            'Uus võrk\nTest 123!',
+          );
+          status.ssid = 'Uus võrk';
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/room-mode') {
+          status.roomMode = id;
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/orientation' || path === '/api/slides') {
+          if (path === '/api/orientation') status.wide = id === 1;
+          if (path === '/api/slides') status.slideMinutes = id;
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/auto') {
+          status.autoDescribe = id === 1;
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
+        if (path === '/api/favorite' || path === '/api/unfavorite') {
+          rows.find((v) => v.id === id).favorite = path === '/api/favorite';
+        } else if (path === '/api/delete' || path === '/api/trash-current') {
+          if (path === '/api/trash-current') {
+            assert.equal(id, status.id);
+            status.id = rows.find((v) => v.id !== id).id;
+          } else assert.notEqual(id, status.id);
+          trash.push({
+            ...rows.splice(
+              rows.findIndex((v) => v.id === id),
+              1,
+            )[0],
+            expires: 2000000000,
+          });
+        } else if (path === '/api/restore') {
+          rows.push(
+            ...trash.splice(
+              trash.findIndex((v) => v.id === id),
+              1,
+            ),
+          );
+          rows.sort((a, b) => b.id - a.id);
+        } else if (path === '/api/details') {
+          const row = rows.find((v) => v.id === id);
+          Object.assign(row, JSON.parse(r.request().postData()), { ai: false });
+        } else return r.abort();
+        status.count = rows.length;
+        status.trashCount = trash.length;
+        status.revision++;
+        return r.fulfill({ body: 'OK' });
+      }
+      if (path === '/') return r.fulfill({ contentType: 'text/html', body: html });
+      if (path === '/api/status') return r.fulfill({ json: status });
+      if (path === '/api/trash') return r.fulfill({ json: trash });
+      if (path === '/api/catalog')
+        return r.fulfill({ json: rows.filter((v) => !id || v.id < id).slice(0, 12) });
+      if (path === '/room.bmp' || path === '/api/photo' || path === '/styles.webp')
+        return r.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800"><rect width="480" height="800" fill="#728790"/></svg>',
+        });
+      return r.abort();
+    });
+    await p.goto('http://frame.local/');
+    await p.waitForSelector('.tile');
+    assert.equal(await p.locator('.tile').count(), 12);
+    await p.click('#more');
+    assert.equal(await p.locator('.tile').count(), 15);
+    await p.fill('#search', 'MÄEL LUMI');
+    assert.equal(await p.locator('.tile').count(), 1);
+    await p.click('.tile');
+    assert.equal(await p.locator('#displayTitle').innerText(), 'Jõuluvana mäel');
+    assert(await p.locator('#sendPick').isVisible());
+    assert.deepEqual(posts, []);
+    await p.click('#framePhoto');
+    assert.equal(await p.inputValue('#title'), 'Jõuluvana mäel');
+    await p.fill('#title', '<b>Talv</b>');
+    await p.fill('#tags', 'lumi, jää');
+    await p.click('#editSave');
+    await p.waitForFunction(
+      () =>
+        document.getElementById('editStatus').textContent === 'Salvestatud' &&
+        !document.getElementById('settings').disabled &&
+        !pending,
+    );
+    assert.equal(await p.locator('#source').textContent(), '');
+    await p.click('#hint');
+    assert((await p.inputValue('#prompt')).includes('lumi, jää'));
+    await p.click('#backGallery');
+    await p.fill('#search', 'jää');
+    assert.equal(await p.locator('.caption').innerText(), '<b>Talv</b>');
+    assert.equal(await p.locator('.caption b').count(), 0);
+    await p.fill('#search', '');
+    await p.click('#manage');
+    assert(await p.locator('.tile').first().isDisabled());
+    await p.locator('.tile').nth(1).click();
+    await p.click('#remove');
+    await p.click('#keep');
+    await p.click('#manage');
+    for (const width of [1366, 390, 320]) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.click('#light');
+      await p.click('#vivid');
+      assert.equal(await p.inputValue('#brightness'), '0');
+      assert.equal(await p.inputValue('#saturation'), '32');
+      await p.keyboard.press('Escape');
+      await p.locator('.tile').first().click();
+      assert(await p.locator('#preview').evaluate((d) => d.scrollWidth <= d.clientWidth));
+      await p.click('#deleteOne');
+      assert.match(await p.locator('#question').innerText(), /eelmise foto/);
+      await p.click('#keep');
+      assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await p.click('#settings');
+    await p.click('[aria-controls=devicePrefs]');
+    assert.equal(await p.locator('#micMode').innerText(), 'Kajasummutus ja müravähendus');
+    assert.equal(await p.locator('#micLevels').innerText(), '-41 / -38 dBFS');
+    assert.equal(await p.locator('#micOutput').innerText(), '-23 dBFS');
+    assert(await p.locator('#autoDescribe').isChecked());
+    await p.uncheck('#autoDescribe');
+    await p.waitForFunction(() => !pending && !latest.autoDescribe);
+    assert(await p.locator('#uploadCost').isHidden());
+    await p.check('#autoDescribe');
+    await p.waitForFunction(() => !pending && latest.autoDescribe);
+    assert.equal(await p.locator('#uploadCost').getAttribute('hidden'), null);
+    await p.keyboard.press('Escape');
+    await p.locator('.tile').first().click();
+    await p.fill('#title', 'Pooleli olev muudatus');
+    status.revision++;
+    await p.evaluate(() => refresh());
+    await p.waitForFunction(() => latest.revision === 2);
+    assert.equal(await p.inputValue('#title'), 'Pooleli olev muudatus');
+    assert.deepEqual(posts, ['/api/details', '/api/auto', '/api/auto']);
+    await p.keyboard.press('Escape');
+    await p.locator('.favorite').nth(1).click();
+    await p.waitForSelector('.favorite[aria-pressed=true]');
+    await p.click('#favorites');
+    assert.equal(await p.locator('.tile').count(), 1);
+    await p.click('#manage');
+    await p.click('.tile');
+    await p.click('#remove');
+    await p.click('#erase');
+    await p.waitForFunction(() => !pending && latest.trashCount === 1 && !managing);
+    await p.click('#trash');
+    await p.waitForSelector('.restore');
+    assert.equal(await p.locator('.caption').innerText(), 'Merevaade 14');
+    await p.click('.restore');
+    await p.waitForFunction(() => !pending && latest.trashCount === 0 && trashRows.size === 0);
+    await p.click('#returnGallery');
+    await p.waitForSelector('.favorite[aria-pressed=true]');
+    await p.locator('.favorite[aria-pressed=true]').click();
+    await p.waitForFunction(() => !pending && details.get(14)?.favorite === false);
+    await p.click('#details');
+    await p.click('#deleteOne');
+    await p.click('#erase');
+    await p.waitForFunction(() => !pending && latest.id === 14 && !details.has(15));
+    assert.deepEqual(posts.slice(3), [
+      '/api/favorite',
+      '/api/delete',
+      '/api/restore',
+      '/api/unfavorite',
+      '/api/trash-current',
+    ]);
+    await p.click('#frameOptions');
+    assert(await p.locator('#trial').isHidden());
+    assert(await p.locator('#info').evaluate((d) => d.scrollWidth <= d.clientWidth));
+    await p.selectOption('#slides', '15');
+    await p.waitForFunction(() => !pending && latest.slideMinutes === 15);
+    await p.click('#landscape');
+    await p.waitForFunction(() => !pending && latest.wide);
+    assert.match(await p.locator('#formatHint').innerText(), /Rõhtfoto/);
+    const size = await p.locator('#current').boundingBox();
+    assert(Math.abs(size.width / size.height - 5 / 3) < 0.02);
+    await p.evaluate(async () => {
+      const c = document.createElement('canvas');
+      const file = await new Promise((r) => c.toBlob(r));
+      await importPhoto(file);
+    });
+    assert.deepEqual(await p.locator('#canvas').evaluate((c) => [c.width, c.height]), [800, 480]);
+    await p.click('#cancel');
+    await p.click('#frameOptions');
+    await p.click('#portrait');
+    await p.waitForFunction(() => !pending && !latest.wide);
+    assert.deepEqual(posts.slice(-3), ['/api/slides', '/api/orientation', '/api/orientation']);
+    status.timeReady = false;
+    await p.evaluate(() => refresh());
+    await p.click('#details');
+    assert(await p.locator('#deleteOne').isDisabled());
+    await p.keyboard.press('Escape');
+    status.timeReady = true;
+    rows.splice(1);
+    status.photos = [status.id];
+    status.count = rows.length;
+    status.revision++;
+    await p.evaluate(() => refresh());
+    await p.waitForFunction(() => details.size === 1);
+    await p.click('#details');
+    assert(await p.locator('#deleteOne').isHidden());
+    await p.keyboard.press('Escape');
+    status.climate = true;
+    await p.evaluate(() => refresh());
+    assert.equal(await p.locator('#displayTitle').innerText(), 'Sisekliima');
+    await p.click('.tile');
+    assert(await p.locator('#sendPick').isVisible());
+    await p.click('#cancelPick');
+    assert.equal(await p.locator('#displayTitle').innerText(), 'Sisekliima');
+    await p.click('#settings');
+    assert.equal(await p.locator('#roomTrial').count(), 0);
+    assert.deepEqual(
+      await p.locator('#roomMode option').evaluateAll((options) => options.map((o) => o.value)),
+      ['0', '1'],
+    );
+    for (const mode of [1, 0]) {
+      await p.selectOption('#roomMode', String(mode));
+      await p.waitForFunction((value) => !pending && latest.roomMode === value, mode);
+    }
+    for (const width of [320, 390, 1100]) {
+      await p.setViewportSize({ width, height: 800 });
+      for (const id of ['screenPrefs', 'devicePrefs', 'helpPrefs', 'wifiPrefs']) {
+        await p.click('[aria-controls=' + id + ']');
+        if (id === 'wifiPrefs') await p.waitForSelector('.netPick');
+        assert(await p.locator('.prefsBody').evaluate((d) => d.scrollWidth <= d.clientWidth));
+        if (process.env.PP_SCREENSHOTS)
+          await p.locator('#info').screenshot({ path: '/tmp/pp-' + id + width + '.png' });
+      }
+    }
+    await p.click('[aria-controls=devicePrefs]');
+    assert.equal(await p.inputValue('#localName'), 'raam');
+    assert.equal(await p.textContent('#version'), 'v1.0.0');
+    await p.fill('#localName', 'halb nimi');
+    await p.click('#saveName');
+    assert(await p.locator('#localName:invalid').count());
+    await p.fill('#localName', 'Elu-Tuba.local');
+    await p.click('#saveName');
+    await p.waitForSelector('#nameHint a[href="http://elu-tuba.local/"]');
+    assert.equal(status.localName, 'elu-tuba');
+    await p.click('#checkRelease');
+    await p.getByText('Uusim versioon on kasutusel').waitFor();
+    await p.click('[aria-controls=wifiPrefs]');
+    assert.equal(await p.locator('.netPick').count(), 3);
+    await p.click('.stations summary');
+    assert.equal(await p.locator('.stations').first().locator('small').count(), 2);
+    assert.equal(await p.locator('.netPick b').count(), 0);
+    assert(await p.locator('.netPick').last().isDisabled());
+    await p.click('#remembered summary');
+    await p.locator('.savedRow').first().getByText('Muuda parooli').click();
+    assert.equal(await p.inputValue('#ssid'), 'Testvõrk');
+    assert.equal(await p.inputValue('#wifiPass'), '');
+    await p.click('#closeWifi');
+    p.once('dialog', (d) => d.accept());
+    await p.locator('.savedRow').last().getByText('Unusta').click();
+    await p.getByText('Võrk unustatud.').waitFor();
+    assert.equal(await p.locator('.savedRow').count(), 1);
+    await p.click('#manualWifi');
+    assert.equal(await p.inputValue('#ssid'), '');
+    await p.fill('#ssid', 'Peidetud');
+    await p.fill('#wifiPass', 'test');
+    await p.click('#closeWifi');
+    await p.locator('.netPick').filter({ hasText: 'Uus võrk' }).click();
+    assert.equal(await p.inputValue('#ssid'), 'Uus võrk');
+    assert.equal(await p.inputValue('#wifiPass'), '');
+    await p.fill('#wifiPass', 'Test 123!');
+    await p.click('#joinWifi');
+    await p.waitForFunction(() => !pending && latest.ssid === 'Uus võrk');
+    assert.equal(await p.inputValue('#wifiPass'), '');
+    assert.equal(posts.at(-1), '/api/wifi');
+    await p.click('#scanWifi');
+    await p.click('.quickJoin');
+    await p.waitForFunction(() => latest.ssid === 'Testvõrk');
+    assert.equal(posts.at(-1), '/api/rejoin');
+    await p.click('[aria-controls=devicePrefs]');
+    assert.equal(await p.inputValue('#newKey'), '');
+    await p.click('#editKey');
+    await p.fill('#newKey', 'vigane');
+    await p.click('#saveKey');
+    assert.deepEqual(keyActions, []);
+    await p.fill('#newKey', rejectedKey);
+    await p.click('#saveKey');
+    await p.waitForFunction(() => !pending && latest.keyRevision === 1);
+    assert(await p.locator('#keyResult.bad').isVisible());
+    assert.equal(await p.inputValue('#newKey'), '');
+    assert.equal(status.keySet, true);
+    await p.click('#checkKey');
+    await p.waitForFunction(() => !pending && latest.keyRevision === 2);
+    await p.click('#removeKey');
+    await p.click('#keepKey');
+    assert.equal(keyActions.length, 2);
+    await p.click('#removeKey');
+    await p.click('#confirmKeyRemoval');
+    await p.waitForFunction(() => !pending && !latest.keySet);
+    assert(await p.locator('#create').isDisabled());
+    assert(await p.locator('#uploadCost').isHidden());
+    await p.click('#editKey');
+    await p.fill('#newKey', dummyKey);
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => $('newKey').value === '');
+    await p.click('#settings');
+    await p.click('[aria-controls=devicePrefs]');
+    await p.click('#editKey');
+    await p.fill('#newKey', dummyKey);
+    await p.click('#saveKey');
+    await p.waitForFunction(() => !pending && latest.keySet);
+    assert.deepEqual(keyActions, [rejectedKey, 'check', 'remove', dummyKey]);
+    assert(!(await p.content()).includes(dummyKey));
+    assert.equal(await p.inputValue('#newKey'), '');
+    assert.deepEqual(errors, []);
+    console.log('Gallery, search, editing, hint, protected deletion, sizing and tone controls passed.');
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
