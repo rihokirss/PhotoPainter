@@ -59,8 +59,12 @@ void Gallery::begin(Preferences &prefs) {
         if (landscape && prefs.isKey("displayed")) prefs.remove("displayed");
         prefs.putBool("wideV2", true);
     }
-    if (prefs.getBytesLength("toneV1") != sizeof(colors) ||
-        prefs.getBytes("toneV1", &colors, sizeof(colors)) != sizeof(colors) || !colors.valid()) {
+    // V1 stored the same three sliders without the processing switch.
+    colors = {};
+    const bool v2 = prefs.getBytesLength("toneV2") == sizeof(colors);
+    const char *key = v2 ? "toneV2" : "toneV1";
+    const size_t bytes = v2 ? sizeof(colors) : 3;
+    if (prefs.getBytesLength(key) != bytes || prefs.getBytes(key, &colors, bytes) != bytes || !colors.valid()) {
         const int legacy = prefs.getInt("brightness", 0);
         colors = defaultPhotoTone;
         colors.brightness = int8_t(constrain(legacy, -20, 24));
@@ -378,7 +382,7 @@ bool Gallery::adjust(PhotoTone value) {
         colors = previous;
         return false;
     }
-    return settings->putBytes("toneV1", &colors, sizeof(colors)) == sizeof(colors);
+    return settings->putBytes("toneV2", &colors, sizeof(colors)) == sizeof(colors);
 }
 
 bool Gallery::compareDithering(uint32_t id, DitherMode mode) {

@@ -69,9 +69,15 @@ bool readBlock(void *context, uint16_t x, uint16_t y, uint16_t w, uint16_t h, ui
     return true;
 }
 
+bool packPhoto(uint8_t *rgb, uint8_t *frame, int width, int height, bool processing) {
+    if (processing) return ditherPhoto(rgb, frame, width, height);
+    ditherOriginal(rgb, frame, width, height);
+    return true;
+}
+
 // A 5:3 image fitted into a 3:5 canvas (or vice versa) scales by 3/5.
 // Downsample before dithering, with bilinear weights at pixel centres.
-bool fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
+bool fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height, bool processing) {
     const int w = width * 3 / 5, h = height * 3 / 5;
     for (int y = 0; y < h; ++y) {
         const int sy = (5 * y + 1) / 3, fy = (5 * y + 1) % 3;
@@ -87,7 +93,7 @@ bool fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     }
     // Output rows are narrower than the RGB source, so packing in place is safe
     // with a separate packed destination at the start of the frame.
-    if (!ditherPhoto(rgb, frame, w, h)) return false;
+    if (!packPhoto(rgb, frame, w, h, processing)) return false;
     const int left = (height - w) / 2, top = (width - h) / 2;
     for (int y = h - 1; y >= 0; --y) {
         auto row = frame + ((y + top) * height + left) / 2;
@@ -115,7 +121,7 @@ bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, Pho
         ok = ditherTest(rgb, frame, w, h, 400, tone, mode);
     else {
         applyTone(rgb, w * h, tone);
-        ok = ditherPhoto(rgb, frame, w, h);
+        ok = packPhoto(rgb, frame, w, h, tone.processing);
     }
     free(rgb);
     return ok;
@@ -160,9 +166,9 @@ bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone ton
         else {
             applyTone(decoder.rgb, panel::width * panel::height, tone);
             if (opposite)
-                ok = fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
+                ok = fitOpposite(decoder.rgb, frame, decoder.width, decoder.height, tone.processing);
             else
-                ok = ditherPhoto(decoder.rgb, frame, decoder.width, decoder.height);
+                ok = packPhoto(decoder.rgb, frame, decoder.width, decoder.height, tone.processing);
         }
     }
     free(decoder.rgb);

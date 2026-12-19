@@ -2,20 +2,20 @@
 #include <Arduino.h>
 
 struct PhotoTone {
-    int8_t brightness, saturation, contrast;
+    int8_t brightness, saturation, contrast, processing;
 
     bool valid() const {
-        return brightness >= -20 && brightness <= 24 && saturation >= -40 && saturation <= 70 &&
-               contrast >= -15 && contrast <= 25;
+        return (processing == 0 || processing == 1) && brightness >= -20 && brightness <= 24 &&
+               saturation >= -40 && saturation <= 70 && contrast >= -15 && contrast <= 25;
     }
 };
-constexpr PhotoTone defaultPhotoTone{0, 5, 0};
-static_assert(sizeof(PhotoTone) == 3, "Stored tone settings");
+constexpr PhotoTone defaultPhotoTone{0, 5, 0, 0};
+static_assert(sizeof(PhotoTone) == 4, "Stored tone settings");
 
 // Work in sRGB before error diffusion. Keep neutral pixels neutral and
 // use the same luminance weights as the SVG saturation matrix in the UI.
 inline void applyTone(uint8_t *rgb, size_t pixels, PhotoTone tone) {
-    if (!tone.brightness && !tone.contrast && !tone.saturation) return;
+    if (!tone.processing || (!tone.brightness && !tone.contrast && !tone.saturation)) return;
     uint8_t lut[256];
     for (int i = 0; i < 256; ++i) {
         const float lifted = i + tone.brightness * i * (255 - i) / 6375.f;

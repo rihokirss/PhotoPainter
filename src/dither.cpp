@@ -128,6 +128,31 @@ void mark(uint8_t *out, int w, int h, int quadrant) {
 }
 } // namespace
 
+void ditherOriginal(uint8_t *rgb, uint8_t *frame, int width, int height) {
+    memset(frame, 0x11, width * height / 2);
+    // Match the pre-hybrid renderer, including per-neighbour rounding and clipping.
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            uint8_t *p = rgb + 3 * (y * width + x);
+            const auto &v = ink::colors[ink::nearest(p[0], p[1], p[2])];
+            pixel(frame + y * (width / 2), x, v.code);
+            const int error[] = {p[0] - v.r, p[1] - v.g, p[2] - v.b};
+            auto spread = [&](uint8_t *dest, int weight) {
+                for (int c = 0; c < 3; ++c)
+                    dest[c] = constrain(dest[c] + error[c] * weight / 16, 0, 255);
+            };
+            if (x + 1 < width) spread(p + 3, 7);
+            if (y + 1 < height) {
+                auto below = p + width * 3;
+                if (x) spread(below - 3, 3);
+                spread(below, 5);
+                if (x + 1 < width) spread(below + 3, 1);
+            }
+        }
+        if (y % 40 == 0) delay(1);
+    }
+}
+
 bool ditherPhoto(const uint8_t *rgb, uint8_t *frame, int width, int height) {
     if (!rgb || !frame || width <= 0 || width % 2 || height <= 0) return false;
     auto errors = static_cast<int *>(ps_malloc(width * 9 * sizeof(int)));
@@ -153,6 +178,8 @@ bool ditherTest(const uint8_t *rgb, uint8_t *frame, int width, int height, int f
         free(region);
         return false;
     }
+    // With adjustments off, only the comparison sheet's labelled settings apply.
+    if (!tone.processing) tone = {0, 0, 0, 1};
     auto prepare = [&](int saturation) {
         for (int y = 0; y < sh; ++y)
             memcpy(region + 3 * y * sw, rgb + 3 * ((top + y) * width + left), 3 * sw);

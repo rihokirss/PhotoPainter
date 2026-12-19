@@ -38,6 +38,17 @@ int main() {
             rgb[3 * p + 2] = 164;
         }
         const auto copy = rgb;
+        assert(defaultPhotoTone.valid() && !defaultPhotoTone.processing);
+        const PhotoTone bad{0, 0, 0, 2};
+        assert(!bad.valid());
+        applyTone(rgb.data(), w * h, {20, 70, 25, 0});
+        assert(rgb == copy);
+        ditherOriginal(rgb.data(), frame.data(), w, h);
+        uint32_t hash = 2166136261u;
+        for (auto pair : frame) hash = (hash ^ pair) * 16777619u;
+        // Golden output of v1.1.3 with neutral sliders.
+        assert(hash == (w == 480 ? 0x77e5f599u : 0x2cefe310u));
+        rgb = copy;
         assert(ditherPhoto(rgb.data(), frame.data(), w, h));
         assert(rgb == copy);
         for (auto pair : frame)
@@ -60,9 +71,9 @@ int main() {
         }
         // A and D must remain the original +15% references. The hybrid
         // samples switch to blue noise on gradients with negligible contrast.
-        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, 15, 0}));
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, 15, 0, 1}));
         const auto references = frame;
-        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, -20, 0}, DitherMode::Hybrid));
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, -20, 0, 1}, DitherMode::Hybrid));
         assert(rgb == copy);
         int changed = 0;
         for (int y = 30; y < h / 2; ++y) {
@@ -83,7 +94,7 @@ int main() {
                 if (x % 8 < 4) memset(rgb.data() + (y * w + x) * 3, 32, 3);
         assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {}, DitherMode::Hybrid));
         auto toned = rgb;
-        applyTone(toned.data(), w * h, {0, 5, 0});
+        applyTone(toned.data(), w * h, {0, 5, 0, 1});
         const int sw = w * 5 / 8, sh = h * 5 / 8;
         const int start = (h - sh) / 2 * w + (w - sw) / 2;
         std::vector<uint8_t> tile(w * h * 3 / 4), packed(w * h / 8);

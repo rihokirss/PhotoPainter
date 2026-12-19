@@ -41,6 +41,7 @@ bool parseId(httpd_req_t *req, uint32_t &id) {
 bool parseTone(httpd_req_t *req, Job &job) {
     if (!parseId(req, job.id) || job.id > 44) return false;
     job.tone = images->tone();
+    job.tone.processing = 1; // Older clients send only adjustments.
     job.tone.brightness = int(job.id) - 20;
     char query[40];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK) return false;
@@ -55,7 +56,8 @@ bool parseTone(httpd_req_t *req, Job &job) {
         field = int8_t(value);
         return true;
     };
-    return read("sat", job.tone.saturation) && read("contrast", job.tone.contrast) && job.tone.valid();
+    return read("sat", job.tone.saturation) && read("contrast", job.tone.contrast) &&
+           read("on", job.tone.processing) && job.tone.valid();
 }
 
 esp_err_t home(httpd_req_t *req) {

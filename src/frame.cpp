@@ -85,6 +85,7 @@ void Frame::updateStatus() {
     status["roomAt"] = room.date;
     status["flip"] = gallery.flipped;
     const auto tone = gallery.tone();
+    status["processing"] = bool(tone.processing);
     status["brightness"] = int(tone.brightness);
     status["contrast"] = int(tone.contrast);
     status["saturation"] = int(tone.saturation);

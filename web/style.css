@@ -524,7 +524,7 @@ input[type='range'] {
   width: min(100%, 21vh);
   margin: 8px auto;
 }
-#toneDialog input {
+#toneDialog input[type='range'] {
   display: block;
   margin: 5px 0 11px;
 }

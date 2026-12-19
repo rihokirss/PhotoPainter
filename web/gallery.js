@@ -221,7 +221,7 @@ function renderStage() {
     if (!img.getAttribute('src')?.startsWith('/room.bmp')) img.src = '/room.bmp?t=' + Date.now();
   } else framedPhoto(img, id, latest.wide);
   if ($('info').open) showFrameChoices();
-  img.style.filter = room || !toneKeys.some((k) => latest[k]) ? 'none' : 'url(#tone)';
+  img.style.filter = room || !latest.processing || !toneKeys.some((k) => latest[k]) ? 'none' : 'url(#tone)';
   img.style.transform = latest.flip ? 'rotate(180deg)' : '';
 }
 function openComposer() {

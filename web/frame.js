@@ -87,10 +87,12 @@ function locks() {
   $('climate').disabled = lock || (!latest?.id && latest?.climate);
   $('light').disabled = lock || latest?.climate || blank;
   $('restorePhoto').disabled = lock;
-  $('compareHybrid').disabled = $('compareDither').disabled =
-    lock || latest?.climate || blank || toneKeys.some((k) => Number($(k).value) !== latest?.[k]);
-  $('applyLight').disabled =
-    lock || latest?.climate || toneKeys.every((k) => Number($(k).value) === latest?.[k]);
+  const processing = $('processing').checked;
+  const changed = processing !== latest?.processing || toneKeys.some((k) => Number($(k).value) !== latest?.[k]);
+  $('compareHybrid').disabled = $('compareDither').disabled = lock || latest?.climate || blank || changed;
+  // After an update the panel may still show the last processed image.
+  // Reapplying the original skips the refresh if its packed pixels already match.
+  $('applyLight').disabled = lock || latest?.climate || blank || (processing && !changed);
   $('show').disabled =
     lock || (previewId === latest?.id && !latest?.climate && !latest?.ditherTest) || previewId === 'room';
   const current = !!previewId && previewId === latest?.id;
@@ -273,10 +275,14 @@ function changeLight() {
     const v = (tone[k] = Number($(k).value));
     $(k + 'Value').textContent = (v > 0 ? '+' : '') + v + ' %';
   }
-  curve('draft', tone);
+  const enabled = $('processing').checked;
+  for (const k of toneKeys) $(k).disabled = !enabled;
+  curve('draft', enabled ? tone : {});
   locks();
 }
+$('processing').onchange = changeLight;
 function preset(values) {
+  $('processing').checked = values.processing ?? true;
   for (const k of toneKeys) $(k).value = values[k] || 0;
   changeLight();
 }
@@ -306,7 +312,9 @@ $('applyLight').onclick = () => {
       '&sat=' +
       $('saturation').value +
       '&contrast=' +
-      $('contrast').value,
+      $('contrast').value +
+      '&on=' +
+      Number($('processing').checked),
   );
 };
 for (const action of ['climate', 'rotate'])

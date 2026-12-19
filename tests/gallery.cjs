@@ -40,6 +40,7 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       brightness: 0,
       contrast: 0,
       saturation: 5,
+      processing: true,
       busy: false,
       keySet: true,
       keyRevision: 0,
@@ -116,6 +117,14 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
           return r.fulfill({ status: 202, body: 'OK' });
         }
         posts.push(path);
+        if (path === '/api/brightness') {
+          status.brightness = id - 20;
+          status.saturation = Number(u.searchParams.get('sat'));
+          status.contrast = Number(u.searchParams.get('contrast'));
+          assert(['0', '1'].includes(u.searchParams.get('on')));
+          status.processing = u.searchParams.get('on') === '1';
+          return r.fulfill({ status: 202, body: 'OK' });
+        }
         if (path === '/api/dither' || path === '/api/hybrid' || path === '/api/show') {
           assert.equal(id, status.id);
           status.ditherTest = path !== '/api/show';
@@ -459,6 +468,23 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     status.count--;
     status.revision++;
     const previousCount = rows.length;
+    await p.click('#light');
+    await p.uncheck('#processing');
+    assert(await p.locator('#saturation').isDisabled());
+    await p.click('#applyLight');
+    await p.waitForFunction(() => !pending && latest.processing === false);
+    assert.equal(await p.locator('#current').evaluate((img) => img.style.filter), 'none');
+    await p.click('#light');
+    assert(!(await p.isChecked('#processing')));
+    assert.equal(await p.inputValue('#saturation'), '5');
+    await p.click('#resetLight');
+    assert(await p.isChecked('#processing'));
+    assert(await p.locator('#saturation').isEnabled());
+    await p.click('#applyLight');
+    await p.waitForFunction(() => !pending && latest.processing && latest.saturation === 5);
+    assert.equal(status.brightness, 0);
+    assert.equal(status.contrast, 0);
+    assert.deepEqual(posts.slice(-2), ['/api/brightness', '/api/brightness']);
     await p.click('#light');
     await p.click('#vivid');
     assert(await p.locator('#compareDither').isDisabled());
