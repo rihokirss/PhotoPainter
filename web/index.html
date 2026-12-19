@@ -126,7 +126,8 @@
             <span class="stamp" id="state" role="status">Praegu raamil</span>
             <h2 id="displayTitle"></h2>
             <div id="testActions" hidden>
-              <p>A · Floyd–Steinberg &nbsp; B · Jarvis–Judice–Ninke<br />C · Stucki &nbsp; D · Blue noise</p>
+              <p id="classicKey">A · Floyd–Steinberg &nbsp; B · Jarvis–Judice–Ninke<br />C · Stucki &nbsp; D · Blue noise</p>
+              <p id="hybridKey" hidden>A · Floyd–Steinberg +15% &nbsp; B · Hübriid +15%<br />C · Hübriid +5% &nbsp; D · Blue noise +15%</p>
               <button id="restorePhoto" class="primary">Taasta foto</button>
             </div>
             <div class="inline" id="frameActions">
@@ -260,7 +261,8 @@
         ><button class="primary" id="applyLight">Rakenda raamile</button>
       </div>
       <button class="plain" id="compareDither">Võrdle nelja töötlust raamil</button>
-      <small>Võrdlus kasutab salvestatud värviseadeid. Ekraani värskendamine võtab umbes 30 sekundit.</small>
+      <button class="plain" id="compareHybrid">Võrdle hübriidi (+5% ja +15%)</button>
+      <small>Võrdlus kestab umbes 30 sekundit. Hübriidi katses muutub värviküllastus ainult testpildil.</small>
     </dialog>
     <dialog id="info" aria-labelledby="prefsTitle">
       <h2 id="prefsTitle">Raami seaded</h2>

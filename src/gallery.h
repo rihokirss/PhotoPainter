@@ -42,8 +42,8 @@ class Gallery {
     bool canSlide() const;
     bool showClimate(const RoomSample &sample, bool rotate = false);
     bool show(uint32_t id, bool rotate = false);
-    bool compareDithering(uint32_t id);
-    bool comparing() const { return comparison; }
+    bool compareDithering(uint32_t id, DitherMode mode);
+    DitherMode comparisonMode() const { return comparison; }
     bool add(const uint8_t *jpeg, size_t length, uint32_t &storedId);
     bool read(uint32_t id, const uint8_t *&data, size_t &length) const;
     void release(const uint8_t *data) const;
@@ -64,15 +64,16 @@ class Gallery {
     uint32_t sequence = 0;
     uint8_t displayed[32]{};
     uint8_t candidate[32]{};
-    bool known = false, comparison = false;
+    bool known = false;
+    DitherMode comparison = DitherMode::Photo;
     bool landscape = false;
     std::vector<uint32_t> photos;
     std::map<uint32_t, uint32_t> removed;
     bool prepare(const uint8_t *jpeg, size_t length, uint32_t id, bool wide, SmartCrop *initial = nullptr);
     bool unchanged() const;
-    enum class Update { Normal, Orientation, Comparison };
-    bool refresh(uint32_t id, bool rotate, const RoomSample *sample = nullptr,
-                 Update update = Update::Normal);
+    enum class Update { Normal, Orientation };
+    bool refresh(uint32_t id, bool rotate, const RoomSample *sample = nullptr, Update update = Update::Normal,
+                 DitherMode mode = DitherMode::Photo);
     bool hashFrame();
     const uint8_t *art(const RoomSample &sample, bool wide) const;
     mutable std::mutex dataLock;

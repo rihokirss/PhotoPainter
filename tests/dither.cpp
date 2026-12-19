@@ -51,6 +51,31 @@ int main() {
                 assert(different > 1000);
             }
         }
+        // A and D must remain the original +15% references. The hybrid
+        // samples switch to blue noise on gradients with negligible contrast.
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, 15, 0}));
+        const auto references = frame;
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {0, -20, 0}, DitherMode::Hybrid));
+        assert(rgb == copy);
+        int changed = 0;
+        for (int y = 30; y < h / 2; ++y) {
+            for (int q : {0, 3}) {
+                int offset = (y + q / 2 * h / 2) * w / 2 + q % 2 * w / 4;
+                assert(!memcmp(frame.data() + offset, references.data() + offset, w / 4));
+            }
+            for (int x = 2; x < w / 2 - 2; ++x) {
+                assert(at(1, x, y) == at(3, x, y));
+                changed += at(1, x, y) != at(2, x, y);
+            }
+        }
+        assert(changed > 1000);
+        // High-contrast vertical stripes force diffusion in both hybrid samples.
+        for (int p = 0; p < w * h; ++p)
+            memset(rgb.data() + p * 3, (p % w / 3) % 2 ? 200 : 46, 3);
+        assert(ditherTest(rgb.data(), frame.data(), w, h, 400, {}, DitherMode::Hybrid));
+        for (int y = 32; y < h / 2 - 2; ++y)
+            for (int x = 3; x < w / 2 - 3; ++x)
+                assert(at(0, x, y) == at(1, x, y) && at(0, x, y) == at(2, x, y));
     }
     puts("Dither test: common crop, marks, packed colours and four distinct patterns passed");
 }

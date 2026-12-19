@@ -126,8 +126,9 @@ void Frame::showJob(Job job) {
         }
         if (storedId && !ok)
             return finish("Foto salvestati galeriisse, kuid ekraan ei kinnitanud värskendust");
-    } else if (job.action == Action::DitherTest) {
-        ok = gallery.compareDithering(job.id);
+    } else if (job.action == Action::DitherTest || job.action == Action::HybridTest) {
+        ok = gallery.compareDithering(job.id, job.action == Action::HybridTest ? DitherMode::Hybrid
+                                                                               : DitherMode::Classic);
     } else if (job.action == Action::Brightness) {
         ok = gallery.adjust(job.tone);
     } else if (job.action == Action::Orientation) {

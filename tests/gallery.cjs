@@ -116,9 +116,10 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
           return r.fulfill({ status: 202, body: 'OK' });
         }
         posts.push(path);
-        if (path === '/api/dither' || path === '/api/show') {
+        if (path === '/api/dither' || path === '/api/hybrid' || path === '/api/show') {
           assert.equal(id, status.id);
-          status.ditherTest = path === '/api/dither';
+          status.ditherTest = path !== '/api/show';
+          status.hybridTest = path === '/api/hybrid';
           return r.fulfill({ status: 202, body: 'OK' });
         }
         if (path === '/api/forget') {
@@ -461,13 +462,21 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.click('#light');
     await p.click('#vivid');
     assert(await p.locator('#compareDither').isDisabled());
+    assert(await p.locator('#compareHybrid').isDisabled());
     await p.click('#resetLight');
     await p.click('#compareDither');
     await p.waitForFunction(() => !pending && latest.ditherTest);
     assert(await p.locator('#restorePhoto').isVisible());
     await p.click('#restorePhoto');
     await p.waitForFunction(() => !pending && !latest.ditherTest);
-    assert.deepEqual(posts.slice(-2), ['/api/dither', '/api/show']);
+    await p.click('#light');
+    await p.click('#compareHybrid');
+    await p.waitForFunction(() => !pending && latest.hybridTest);
+    assert(await p.locator('#classicKey').isHidden());
+    assert.match(await p.innerText('#hybridKey'), /C · Hübriid \+5%/);
+    await p.click('#restorePhoto');
+    await p.waitForFunction(() => !pending && !latest.ditherTest);
+    assert.deepEqual(posts.slice(-4), ['/api/dither', '/api/show', '/api/hybrid', '/api/show']);
     assert.equal(rows.length, previousCount);
     status.timeReady = false;
     await p.evaluate(() => refresh());

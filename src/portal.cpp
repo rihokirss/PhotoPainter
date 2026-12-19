@@ -356,6 +356,9 @@ esp_err_t post(httpd_req_t *req) {
     else if (!strncmp(req->uri, "/api/trash-current?", 19) && images->selected() == job.id &&
              images->canReplace() && trash::validTime(time(nullptr)))
         job.action = Action::TrashCurrent;
+    else if (!strncmp(req->uri, "/api/hybrid?", 12) && job.id && images->selected() == job.id &&
+             !images->climate().valid)
+        job.action = Action::HybridTest;
     else if (!strncmp(req->uri, "/api/dither?", 12) && job.id && images->selected() == job.id &&
              !images->climate().valid)
         job.action = Action::DitherTest;
@@ -407,6 +410,7 @@ bool startPortal(Gallery &gallery, bool setup) {
                                   {"/api/photo", HTTP_GET, photo},
                                   {"/api/show", HTTP_POST, post},
                                   {"/api/dither", HTTP_POST, post},
+                                  {"/api/hybrid", HTTP_POST, post},
                                   {"/api/upload", HTTP_POST, post},
                                   {"/api/rotate", HTTP_POST, post},
                                   {"/api/brightness", HTTP_POST, post},

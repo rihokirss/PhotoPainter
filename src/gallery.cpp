@@ -65,7 +65,7 @@ void Gallery::begin(Preferences &prefs) {
         colors = {int8_t(constrain(legacy, -20, 24)), 0, 0};
     }
     current = prefs.getUInt("current", 0);
-    comparison = prefs.getBool("ditherTest");
+    comparison = static_cast<DitherMode>(prefs.getUChar("ditherTest", 0));
     if (!exists(current))
         current = 0;
     else if (prefs.isKey("current")) {
@@ -328,7 +328,7 @@ bool Gallery::unchanged() const {
     return known && memcmp(displayed, candidate, sizeof(displayed)) == 0;
 }
 
-bool Gallery::refresh(uint32_t id, bool rotate, const RoomSample *sample, Update update) {
+bool Gallery::refresh(uint32_t id, bool rotate, const RoomSample *sample, Update update, DitherMode mode) {
     const bool wide = landscape != (update == Update::Orientation);
     const uint32_t started = millis();
     if (rotate || update == Update::Orientation || !unchanged()) {
@@ -341,10 +341,9 @@ bool Gallery::refresh(uint32_t id, bool rotate, const RoomSample *sample, Update
         known = true;
     } else
         Serial.println("Display skipped: identical pixels");
-    const bool test = update == Update::Comparison;
-    if (comparison != test) {
-        comparison = test;
-        if (!settings->putBool("ditherTest", test)) return false;
+    if (comparison != mode) {
+        comparison = mode;
+        if (!settings->putUChar("ditherTest", static_cast<uint8_t>(mode))) return false;
     }
     if (rotate) {
         flipped = !flipped;
@@ -381,15 +380,15 @@ bool Gallery::adjust(PhotoTone value) {
     return settings->putBytes("toneV1", &colors, sizeof(colors)) == sizeof(colors);
 }
 
-bool Gallery::compareDithering(uint32_t id) {
+bool Gallery::compareDithering(uint32_t id, DitherMode mode) {
     if (!frame || !id || current != id || climate().valid) return false;
     const uint8_t *jpeg;
     size_t size;
     if (!read(id, jpeg, size)) return false;
     auto crop = catalog.get(id).crop;
-    const bool rendered = renderPhoto(jpeg, size, frame, colors, landscape, nullptr, &crop, true);
+    const bool rendered = renderPhoto(jpeg, size, frame, colors, landscape, nullptr, &crop, mode);
     release(jpeg);
-    return rendered && hashFrame() && refresh(id, false, nullptr, Update::Comparison);
+    return rendered && hashFrame() && refresh(id, false, nullptr, Update::Normal, mode);
 }
 
 bool Gallery::show(uint32_t id, bool rotate) {

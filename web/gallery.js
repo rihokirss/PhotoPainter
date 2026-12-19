@@ -208,6 +208,8 @@ function renderStage() {
       : 'Vali või lisa foto';
   const testing = !candidate && latest.ditherTest;
   $('testActions').hidden = !testing;
+  $('classicKey').hidden = !!latest.hybridTest;
+  $('hybridKey').hidden = !latest.hybridTest;
   if (testing) $('state').textContent = 'Raamil on töötluste võrdlus';
   $('frameActions').hidden = !!candidate || !!testing;
   $('pickActions').hidden = $('delayHint').hidden = !candidate;

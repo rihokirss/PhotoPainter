@@ -1314,11 +1314,12 @@ canvas[width='800'] {
 #focusAuto {
   font-size: 13px;
 }
+#compareHybrid,
 #compareDither {
   margin: 14px auto 0;
   display: flex;
 }
-#compareDither + small,
+#compareHybrid + small,
 #testActions p {
   display: block;
   text-align: center;

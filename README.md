@@ -68,6 +68,13 @@ Vali praeguse foto juures **Värvid → Võrdle nelja töötlust raamil**. Kui m
 | C · all vasakul | Stucki |
 | D · all paremal | Blue noise ehk sinise müra lävendimuster |
 
+Valik **Värvid → Võrdle hübriidi (+5% ja +15%)** kasutab sama lõiget. A ja D on võrdluseks alati +15% küllastusega. Hübriid säilitab kontrastsetes kohtades Floyd–Steinbergi töötluse ning kasutab ühtlastel pindadel sinise müra mustrit. Üleminekut juhib heleduse vahemik 5 × 5 piksli ümbruses.
+
+| Vasakul | Paremal |
+| --- | --- |
+| A · Floyd–Steinberg +15% | B · Hübriid +15% |
+| C · Hübriid +5% | D · Blue noise +15% |
+
 Veebis jääb näha lähtefoto. **Taasta foto** kuvab selle tavapärase töötlusega raamil. Võrdlus ei lisa galeriisse faili, ei kasuta OpenAI-d ega muuda vaikimisi töötlust. Slaidiesituse ajal lõpetab järgmine pildivahetus võrdluse. Lävendimustri saab taastoota käsuga `python3 tools/blue_noise.py`.
 
 ### Nutikas kadreering

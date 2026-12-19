@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define PAINTER_VERSION "1.1.4"
+#define PAINTER_VERSION "1.1.5"
 namespace release {
 constexpr const char *identity = "PhotoPainter-S3/v" PAINTER_VERSION;
 constexpr uint32_t day = 86400;

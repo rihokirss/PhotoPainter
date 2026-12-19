@@ -75,6 +75,34 @@ int mixedInk(const uint8_t *p, int rank) {
     return 1;
 }
 
+// A 5x5 luminance range steers a smooth transition. A second, shifted
+// threshold field selects between two actual inks, never a fictitious RGB mix.
+int detailWeight(const uint8_t *rgb, int w, int h, int x, int y) {
+    int lo = 255, hi = 0;
+    for (int j = std::max(y - 2, 0); j <= std::min(y + 2, h - 1); ++j) {
+        for (int i = std::max(x - 2, 0); i <= std::min(x + 2, w - 1); ++i) {
+            const auto p = rgb + 3 * (j * w + i);
+            const int light = (54 * p[0] + 183 * p[1] + 19 * p[2]) >> 8;
+            lo = std::min(lo, light);
+            hi = std::max(hi, light);
+        }
+    }
+    const int t = constrain((hi - lo - 12) * 4, 0, 256);
+    return (t * t * (768 - 2 * t)) >> 16;
+}
+
+void blueTile(const uint8_t *tile, int w, int h, uint8_t *out, bool hybrid) {
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (hybrid && ranks[((y + 23) % 64) * 64 + (x + 37) % 64] < detailWeight(tile, w, h, x, y))
+                continue; // Retain the independently diffused detail pixel.
+            const int rank = ranks[(y % 64) * 64 + x % 64] >> 4;
+            pixel(out + y * w, x, mixedInk(tile + 3 * (y * w + x), rank));
+        }
+        if (y % 16 == 0) delay(1);
+    }
+}
+
 void mark(uint8_t *out, int w, int h, int quadrant) {
     // White gutters and a small black-on-white A–D key in the corner.
     constexpr uint8_t letters[][7] = {{14, 17, 17, 31, 17, 17, 17},
@@ -94,35 +122,46 @@ void mark(uint8_t *out, int w, int h, int quadrant) {
 }
 } // namespace
 
-bool ditherTest(const uint8_t *rgb, uint8_t *frame, int width, int height, int focus) {
+bool ditherTest(const uint8_t *rgb, uint8_t *frame, int width, int height, int focus, PhotoTone tone,
+                DitherMode mode) {
     const int w = width / 2, h = height / 2;
     const int sw = width * 5 / 8, sh = height * 5 / 8;
     const int left = width > height ? constrain(focus - sw / 2, 0, width - sw) : (width - sw) / 2;
     const int top = width < height ? constrain(focus - sh / 2, 0, height - sh) : (height - sh) / 2;
     auto tile = static_cast<uint8_t *>(ps_malloc(w * h * 3));
     auto errors = static_cast<int *>(ps_malloc(w * 9 * sizeof(int)));
-    if (!tile || !errors) {
+    auto region = static_cast<uint8_t *>(ps_malloc(sw * sh * 3));
+    if (!tile || !errors || !region) {
         free(tile);
         free(errors);
+        free(region);
         return false;
     }
-    resampleCrop(rgb + 3 * (top * width + left), width, sw, sh, tile, w, h);
+    auto prepare = [&](int saturation) {
+        for (int y = 0; y < sh; ++y)
+            memcpy(region + 3 * y * sw, rgb + 3 * ((top + y) * width + left), 3 * sw);
+        PhotoTone adjusted = tone;
+        adjusted.saturation = saturation;
+        applyTone(region, sw * sh, adjusted);
+        resampleCrop(region, sw, sw, sh, tile, w, h);
+    };
+    const bool hybrid = mode == DitherMode::Hybrid;
+    prepare(hybrid ? 15 : tone.saturation);
     memset(frame, 0x11, width * height / 2);
-    for (int q = 0; q < 4; ++q) {
+    // Render C last so A, B and D share the very same +15% input.
+    for (int q : {0, 1, 3, 2}) {
         auto out = frame + (q / 2) * h * w + (q % 2) * (w / 2);
-        if (q < 3) {
+        if (q == 3)
+            blueTile(tile, w, h, out, false);
+        else if (hybrid && q != 0) {
+            if (q == 2) prepare(5);
+            diffuseTile(tile, w, h, out, errors, filters[0]);
+            blueTile(tile, w, h, out, true);
+        } else
             diffuseTile(tile, w, h, out, errors, filters[q]);
-        } else {
-            for (int y = 0; y < h; ++y) {
-                for (int x = 0; x < w; ++x) {
-                    const int rank = ranks[(y % 64) * 64 + x % 64] >> 4;
-                    pixel(out + y * w, x, mixedInk(tile + 3 * (y * w + x), rank));
-                }
-                if (y % 16 == 0) delay(1);
-            }
-        }
         mark(out, w, h, q);
     }
+    free(region);
     free(errors);
     free(tile);
     return true;

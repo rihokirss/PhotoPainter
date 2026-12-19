@@ -1,6 +1,5 @@
 #include "photo.h"
 #include "ink.h"
-#include "dither_test.h"
 #include <esp_jpg_decode.h>
 #include <img_converters.h>
 
@@ -78,29 +77,6 @@ void diffuse(uint8_t *pixel, const int error[3], int weight) {
     }
 }
 
-// Work in sRGB before error diffusion. Keep neutral pixels neutral and
-// use the same luminance weights as the SVG saturation matrix in the UI.
-void applyTone(uint8_t *rgb, size_t pixels, PhotoTone tone) {
-    if (!tone.brightness && !tone.contrast && !tone.saturation) return;
-    uint8_t lut[256];
-    for (int i = 0; i < 256; ++i) {
-        const float lifted = i + tone.brightness * i * (255 - i) / 6375.f;
-        const int value = lroundf(127.5f + (lifted - 127.5f) * (1 + tone.contrast / 100.f));
-        lut[i] = constrain(value, 0, 255);
-    }
-    for (size_t i = 0; i < pixels; ++i, rgb += 3) {
-        int r = lut[rgb[0]], g = lut[rgb[1]], b = lut[rgb[2]];
-        const int gray = (213 * r + 715 * g + 72 * b + 500) / 1000;
-        const auto color = [&](int v) {
-            const int adjusted = v + (v - gray) * tone.saturation / 100;
-            return constrain(adjusted, 0, 255);
-        };
-        rgb[0] = color(r);
-        rgb[1] = color(g);
-        rgb[2] = color(b);
-    }
-}
-
 void dither(uint8_t *rgb, uint8_t *frame, int width, int height) {
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
@@ -152,7 +128,8 @@ void fitOpposite(uint8_t *rgb, uint8_t *frame, int width, int height) {
     memset(frame, 0x11, top * height / 2);
     memset(frame + (top + h) * height / 2, 0x11, top * height / 2);
 }
-bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, PhotoTone tone, bool compare) {
+bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, PhotoTone tone,
+              DitherMode mode) {
     const int w = crop.wide ? 480 : 800, h = crop.wide ? 800 : 480;
     const bool region = decoder.regionWidth != 0;
     const int stride = region ? decoder.regionWidth : decoder.width;
@@ -162,19 +139,20 @@ bool drawCrop(const Decoder &decoder, const SmartCrop &crop, uint8_t *frame, Pho
     auto rgb = static_cast<uint8_t *>(ps_malloc(w * h * 3));
     if (!rgb) return false;
     resampleCrop(decoder.rgb + 3 * offset, stride, width, height, rgb, w, h);
-    applyTone(rgb, w * h, tone);
     bool ok = true;
-    if (compare)
-        ok = ditherTest(rgb, frame, w, h, 400);
-    else
+    if (mode != DitherMode::Photo)
+        ok = ditherTest(rgb, frame, w, h, 400, tone, mode);
+    else {
+        applyTone(rgb, w * h, tone);
         dither(rgb, frame, w, h);
+    }
     free(rgb);
     return ok;
 }
 } // namespace
 
 bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone tone, bool wide,
-                 bool *sourceWide, SmartCrop *crop, bool compare) {
+                 bool *sourceWide, SmartCrop *crop, DitherMode mode) {
     if (!tone.valid() || !jpeg || !frame || size < 4 || size > maxPhoto || jpeg[0] != 255 || jpeg[1] != 216)
         return false;
     jpg_scale_t scale;
@@ -204,13 +182,13 @@ bool renderPhoto(const uint8_t *jpeg, size_t size, uint8_t *frame, PhotoTone ton
     if (ok) {
         if (crop && !cached) *crop = SmartCrop::local(decoder.rgb, nativeWide);
         if (opposite && crop)
-            ok = drawCrop(decoder, *crop, frame, tone, compare);
+            ok = drawCrop(decoder, *crop, frame, tone, mode);
+        else if (mode != DitherMode::Photo && crop)
+            ok = ditherTest(decoder.rgb, frame, decoder.width, decoder.height,
+                            crop->focusStart() + SmartCrop::window / 2, tone, mode);
         else {
             applyTone(decoder.rgb, panel::width * panel::height, tone);
-            if (compare && crop)
-                ok = ditherTest(decoder.rgb, frame, decoder.width, decoder.height,
-                                crop->focusStart() + SmartCrop::window / 2);
-            else if (opposite)
+            if (opposite)
                 fitOpposite(decoder.rgb, frame, decoder.width, decoder.height);
             else
                 dither(decoder.rgb, frame, decoder.width, decoder.height);

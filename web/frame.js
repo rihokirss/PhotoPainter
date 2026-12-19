@@ -87,7 +87,7 @@ function locks() {
   $('climate').disabled = lock || (!latest?.id && latest?.climate);
   $('light').disabled = lock || latest?.climate || blank;
   $('restorePhoto').disabled = lock;
-  $('compareDither').disabled =
+  $('compareHybrid').disabled = $('compareDither').disabled =
     lock || latest?.climate || blank || toneKeys.some((k) => Number($(k).value) !== latest?.[k]);
   $('applyLight').disabled =
     lock || latest?.climate || toneKeys.every((k) => Number($(k).value) === latest?.[k]);
@@ -290,6 +290,10 @@ for (const k of toneKeys) $(k).oninput = changeLight;
 $('compareDither').onclick = () => {
   $('toneDialog').close();
   post('/api/dither?id=' + latest.id);
+};
+$('compareHybrid').onclick = () => {
+  $('toneDialog').close();
+  post('/api/hybrid?id=' + latest.id);
 };
 $('restorePhoto').onclick = () => post('/api/show?id=' + latest.id);
 $('resetLight').onclick = () => preset({});
