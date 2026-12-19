@@ -5,6 +5,21 @@
 #include "vision.h"
 #include "trash.h"
 
+namespace {
+TimerHandle_t startBlink(bool quiet) {
+    if (quiet) return nullptr;
+    auto timer = xTimerCreate("green", pdMS_TO_TICKS(380), pdTRUE, nullptr,
+                              [](TimerHandle_t) { digitalWrite(greenPin, !digitalRead(greenPin)); });
+    if (timer) xTimerStart(timer, portMAX_DELAY);
+    return timer;
+}
+
+void stopBlink(TimerHandle_t timer) {
+    if (timer) xTimerDelete(timer, portMAX_DELAY);
+    digitalWrite(greenPin, HIGH);
+}
+} // namespace
+
 const char *Frame::describeMissing(uint32_t id, bool cropOnly) {
     if (!gallery.exists(id)) return "Fotot ei leitud";
     auto old = gallery.details(id);
@@ -49,7 +64,12 @@ void Frame::showJob(Job job) {
         digitalWrite(redPin, HIGH);
         return finish();
     }
-    if (job.action == Action::CheckRelease) return checkRelease();
+    if (job.action == Action::CheckRelease) {
+        auto timer = startBlink(quietLights);
+        checkRelease();
+        stopBlink(timer);
+        return;
+    }
     if (job.action == Action::LocalName) {
         const String next(reinterpret_cast<const char *>(job.payload));
         freeJobPayload(job);
@@ -145,10 +165,6 @@ void Frame::showJob(Job job) {
     finish(ok ? nullptr : "Foto laadimine või kuvamine ebaõnnestus");
 }
 
-void blink(TimerHandle_t) {
-    digitalWrite(greenPin, !digitalRead(greenPin));
-}
-
 const char *Frame::aiUnavailable() {
     if (!WiFi.isConnected()) return "Wi-Fi puudub";
     if (apiKey.isEmpty()) return "API võti puudub";
@@ -161,7 +177,8 @@ const char *Frame::aiUnavailable() {
 void Frame::voice() {
     if (busy.exchange(true)) return;
     if (auto reason = aiUnavailable()) return finish(reason);
-    const uint32_t released = millis();
+    const uint32_t released = keyButton.releasedAt();
+    const uint32_t keyWait = millis() - released;
     if (roaming.needsVoiceCheck()) {
         setState("Kontrollin Wi-Fi signaali");
         const auto outcome = roaming.beforeVoice([] { return digitalRead(keyPin) == LOW; });
@@ -180,6 +197,7 @@ void Frame::voice() {
                                 });
     if (session.connectionFailed) roaming.connectionFailed();
     lastStart = session.startup;
+    lastStart.keyWait = keyWait;
     lastStart.wifi = startedLive - released;
     startedLive = 0;
     lastSeconds = session.seconds;
@@ -223,12 +241,10 @@ void Frame::createImage(const String &prompt) {
         return finish("Päringut ei saanud alustada");
     }
     setState("Loon pilti");
-    auto timer = quietLights ? nullptr : xTimerCreate("green", pdMS_TO_TICKS(380), pdTRUE, nullptr, blink);
-    if (timer) xTimerStart(timer, portMAX_DELAY);
+    auto timer = startBlink(quietLights);
     int status = 0;
     size_t size = generate(apiKey, prompt, jpeg, status, gallery.isWide());
-    if (timer) xTimerDelete(timer, portMAX_DELAY);
-    digitalWrite(greenPin, HIGH);
+    stopBlink(timer);
     WiFi.setSleep(true);
     if (!size) {
         free(jpeg);

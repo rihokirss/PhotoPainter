@@ -113,6 +113,7 @@ void Frame::updateStatus() {
     status["live"] = startedLive != 0;
     if (lastStart.local) {
         auto timing = status.createNestedObject("voiceStartMs");
+        timing["keyWait"] = lastStart.keyWait;
         timing["wifi"] = lastStart.wifi;
         timing["context"] = lastStart.context;
         timing["local"] = lastStart.local;
@@ -313,6 +314,13 @@ bool Frame::advertise() {
 }
 
 void Frame::loop() {
+    // Keep the short second-tap window free of blocking background work.
+    // An incoming web job takes priority and cancels the pending gesture.
+    if (keyButton.waiting() && !busy) {
+        buttons();
+        delay(5);
+        return;
+    }
     serialControl();
     static uint32_t lastSensors, lastReconnect;
     const auto now = millis();
@@ -349,12 +357,19 @@ void Frame::loop() {
         updateStatus();
     }
     Job job;
-    if (takeJob(job)) showJob(job);
+    if (takeJob(job)) {
+        keyButton.reset();
+        showJob(job);
+    }
     if (wakeHeld) {
         if (digitalRead(keyPin)) wakeHeld = false;
     } else
         buttons();
 
+    if (keyButton.waiting()) {
+        delay(5);
+        return;
+    }
     static uint32_t lastScheduleCheck;
     const auto check = millis();
     if ((slideMinutes || roomAuto) && check - lastScheduleCheck >= 1000 && digitalRead(keyPin) &&

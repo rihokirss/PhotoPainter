@@ -1,6 +1,7 @@
 #include "photo_search.h"
 #include "wifi_profile.h"
 #include "key_settings.h"
+#include "key_button.h"
 #include "delete_confirmation.h"
 #include "trash.h"
 #include "playback.h"
@@ -9,7 +10,45 @@
 #include <cassert>
 #include <cstdio>
 
+static void checkKeyButton() {
+    using Event = KeyButton::Event;
+    KeyButton key;
+    auto press = [&](uint32_t start, uint32_t duration) {
+        assert(key.poll(start, true) == Event::None);
+        assert(key.poll(start + duration - 1, true) == Event::None);
+        return key.poll(start + duration, false);
+    };
+
+    assert(press(0, 34) == Event::None && !key.waiting());
+    assert(press(100, 35) == Event::None && key.waiting());
+    assert(key.poll(455, false) == Event::None);
+    assert(key.poll(456, false) == Event::Voice);
+    assert(key.releasedAt() == 135);
+    assert(key.poll(500, false) == Event::None);
+
+    // A second press can end beyond the window. Never start Live first.
+    assert(press(600, 80) == Event::None);
+    assert(press(1000, 150) == Event::CheckRelease);
+    assert(!key.waiting() && key.poll(1600, false) == Event::None);
+    assert(press(1800, 700) == Event::Clear);
+    assert(press(3000, 1800) == Event::Microphones);
+    assert(press(5000, 100) == Event::None);
+    assert(press(5200, 2000) == Event::Microphones);
+    assert(key.poll(7600, false) == Event::None);
+
+    // Contact bounce, a competing job and millis() rollover.
+    assert(press(8000, 55) == Event::None);
+    assert(press(8060, 45) == Event::None);
+    assert(key.poll(8500, false) == Event::Voice);
+    assert(press(9000, 100) == Event::None);
+    key.reset();
+    assert(key.poll(10000, false) == Event::None);
+    assert(press(UINT32_MAX - 100, 80) == Event::None);
+    assert(press(55, 60) == Event::CheckRelease);
+}
+
 int main() {
+    checkKeyButton();
     for (unsigned previous = 0; previous <= greeting::variants; ++previous) {
         for (unsigned random = 0; random < 12; ++random) {
             unsigned id = greeting::choose(random, previous);

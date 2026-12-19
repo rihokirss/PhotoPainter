@@ -3,6 +3,7 @@
 #include "ai.h"
 #include "gallery.h"
 #include "jobs.h"
+#include "key_button.h"
 #include "roaming.h"
 
 // The Arduino loop owns the board and all long-running jobs. HTTP handlers
@@ -37,6 +38,7 @@ class Frame {
     void stopAdvertising();
     bool advertise();
     bool wakeHeld = false;
+    KeyButton keyButton;
     uint32_t slideMinutes = 0, scheduleStart = 0;
     void sleepNow();
     uint32_t lastCheck = 0;

@@ -1,31 +1,33 @@
 #include "frame.h"
 
 void Frame::buttons() {
-    static uint32_t keyDown, bootDown, click;
+    static uint32_t bootDown, click;
     const auto now = millis();
-    if (!digitalRead(keyPin)) {
-        if (!keyDown) keyDown = now;
-        lastActivity = now;
-    } else if (keyDown) {
-        const auto duration = now - keyDown;
-        keyDown = 0;
-        if (duration >= 1800) {
-            if (!busy.exchange(true)) {
-                setState("Mikrofonitest · räägi pärast piiksu");
-                if (!testMicrophones())
-                    finish("Mikrofonitesti viga");
-                else {
-                    char result[96];
-                    snprintf(result, sizeof(result), "Mikrofonid %d ja %d dBFS · väljund %d dBFS",
-                             micReport.loud[0], micReport.loud[1], micReport.loud[2]);
-                    lastActivity = millis();
-                    busy = false;
-                    setState(result);
-                }
+    const bool key = !digitalRead(keyPin);
+    if (key) lastActivity = now;
+    if (busy || bootDown || click || !digitalRead(bootPin)) {
+        keyButton.reset();
+    } else {
+        const auto event = keyButton.poll(now, key);
+        if (event == KeyButton::Event::CheckRelease) {
+            if (!busy.exchange(true)) showJob({Action::CheckRelease});
+            return;
+        }
+        if (event == KeyButton::Event::Microphones && !busy.exchange(true)) {
+            setState("Mikrofonitest · räägi pärast piiksu");
+            if (!testMicrophones())
+                finish("Mikrofonitesti viga");
+            else {
+                char result[96];
+                snprintf(result, sizeof(result), "Mikrofonid %d ja %d dBFS · väljund %d dBFS",
+                         micReport.loud[0], micReport.loud[1], micReport.loud[2]);
+                lastActivity = millis();
+                busy = false;
+                setState(result);
             }
-        } else if (duration >= 700) {
+        } else if (event == KeyButton::Event::Clear) {
             if (!busy) setState("Valmis");
-        } else if (duration >= 35) {
+        } else if (event == KeyButton::Event::Voice) {
             voice();
             // A held stop press must not start another session on release.
             wakeHeld = !digitalRead(keyPin);

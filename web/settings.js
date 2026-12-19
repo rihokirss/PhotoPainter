@@ -89,7 +89,9 @@ function displayDevice(s) {
     ? 'Punane põleb vea korral 3 sekundit.'
     : 'Punane põleb vea korral järgmise toiminguni.';
   $('blinkHint').textContent =
-    (s.quietLights ? 'Pildi loomisel tuli ei vilgu.' : 'Pildi loomisel roheline vilgub.') +
+    (s.quietLights
+      ? 'Pildi loomisel ja käsitsi uuenduste kontrollimisel tuli ei vilgu.'
+      : 'Pildi loomisel ja käsitsi uuenduste kontrollimisel roheline vilgub.') +
     ' Wi-Fi seadistamisel vilgub roheline aeglaselt, KEY kinnituse ootamisel kiiresti.';
   $('lightResult').textContent =
     s.busy && s.state.startsWith('Märgutulede test')

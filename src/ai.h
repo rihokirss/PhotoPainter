@@ -4,7 +4,7 @@
 
 // Cumulative milestones from KEY release. RAM only, no audio or transcript.
 struct VoiceStartup {
-    uint32_t wifi = 0, context = 0, local = 0, connected = 0;
+    uint32_t keyWait = 0, wifi = 0, context = 0, local = 0, connected = 0;
     uint32_t greeting = 0, cue = 0, ready = 0, firstPacket = 0, speech = 0;
 };
 
