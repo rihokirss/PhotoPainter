@@ -198,10 +198,15 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       if (path === '/api/trash') return r.fulfill({ json: trash });
       if (path === '/api/catalog')
         return r.fulfill({ json: rows.filter((v) => !id || v.id < id).slice(0, 12) });
+      if (path === '/api/photo' && id === 16)
+        return r.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><rect width="800" height="480" fill="#728790"/><rect x="200" width="400" height="480" fill="#37508f"/></svg>',
+        });
       if (path === '/room.bmp' || path === '/api/photo' || path === '/styles.webp')
         return r.fulfill({
           contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800"><rect width="480" height="800" fill="#f33"/><rect y="283" width="480" height="288" fill="#728790"/></svg>',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800"><rect width="480" height="800" fill="#f33"/><rect y="283" width="480" height="288" fill="#728790"/><rect x="120" y="283" width="240" height="288" fill="#37508f"/></svg>',
         });
       return r.abort();
     });
@@ -347,6 +352,29 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     );
     const size = await p.locator('#current').boundingBox();
     assert(Math.abs(size.width / size.height - 5 / 3) < 0.02);
+    const beforeFocus = posts.length;
+    await p.waitForFunction(() => document.querySelector('.tile[data-id="14"] img')?.naturalWidth);
+    await p.evaluate(async () => {
+      const file = await (await fetch($('current').src)).blob();
+      await importPhoto(file);
+    });
+    assert.equal(await p.innerText('#send'), 'Lisa koopiana');
+    await p.click('#useOriginal');
+    await p.waitForSelector('#focusEdit');
+    assert.equal(await p.evaluate(() => previewId), 14);
+    assert.equal(await p.innerText('#focusEdit'), 'Muuda rõhtvaate fookust');
+    assert.equal(await p.getAttribute('#previewPhoto', 'src'), '/api/photo?id=14');
+    const full = await p.locator('#previewPhoto').boundingBox();
+    assert(Math.abs(full.width / full.height - 3 / 5) < 0.02);
+    await p.evaluate(async () => {
+      const data = new DataTransfer();
+      data.items.add(new File(['test'], 'preview.png', { type: 'image/png' }));
+      document.dispatchEvent(new DragEvent('drop', { dataTransfer: data, cancelable: true }));
+      await importPhoto(await (await fetch($('current').src)).blob());
+    });
+    assert.equal(await p.locator('#editor').isVisible(), false);
+    await p.keyboard.press('Escape');
+    assert.equal(posts.length, beforeFocus);
     await p.click('#details');
     await p.click('#focusEdit');
     assert.equal(await p.inputValue('#focusOffset'), '283');
@@ -393,6 +421,37 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       '/api/focus',
       '/api/orientation',
     ]);
+    rows.unshift({
+      id: 16,
+      title: 'Rõhtne koopia',
+      tags: '',
+      crop: { start: 210, span: 288, wide: true, ai: true },
+    });
+    status.count++;
+    status.revision++;
+    await p.evaluate(() => refresh());
+    await p.waitForFunction(
+      () => details.has(16) && document.querySelector('.tile[data-id="14"] img')?.naturalWidth,
+    );
+    const beforeCopy = posts.length;
+    await p.evaluate(() => preview(16));
+    await p.waitForSelector('#openOriginal');
+    assert.equal(await p.innerText('#focusEdit'), 'Muuda püstvaate fookust');
+    await p.click('#focusEdit');
+    assert.equal(await p.innerText('#focusTitle'), 'Rõhtfoto püstvaates');
+    const sourceBox = await p.locator('#focusImage').boundingBox();
+    const cropBox = await p.locator('#focusWindow').boundingBox();
+    assert(Math.abs(sourceBox.width / sourceBox.height - 5 / 3) < 0.02);
+    assert(Math.abs(cropBox.width / cropBox.height - 3 / 5) < 0.02);
+    await p.click('#focusCancel');
+    await p.click('#openOriginal');
+    await p.waitForFunction(() => previewId === 14 && !$('focusEdit').hidden);
+    assert.equal(await p.innerText('#focusEdit'), 'Muuda rõhtvaate fookust');
+    assert.equal(posts.length, beforeCopy);
+    await p.keyboard.press('Escape');
+    rows.shift();
+    status.count--;
+    status.revision++;
     status.timeReady = false;
     await p.evaluate(() => refresh());
     await p.click('#details');

@@ -63,7 +63,9 @@ Raam säilitab JPEG-faili ja salvestab fookusala sama foto JSON-faili väljale `
 
 Uue foto analüüs valib ühe fookuspunkti, eelistades nägu või looma pead. Teises asendis jääb foto pikast küljest nähtavale 36%. Varasematel fotodel kasutatakse salvestatud ala keskpunkti.
 
-Ava **Foto andmed → Muuda fookust**. Puuduta olulist kohta või lohista heledat ala ja vali **Salvesta**. Selle foto automaatse lõike saad taastada valikuga **Taasta automaatne**. Kui foto on parajasti raamil kärbituna, värskendatakse ekraani pärast salvestamist. Käsitsi valitud lõige säilib ka uue kirjelduse loomisel ja selle muutmine ei kasuta OpenAI-d.
+Raami eelvaates näed ekraani jaoks lõigatud pilti. **Foto andmed** näitab kogu galeriis salvestatud faili koos selle mõõtudega. Püstfoto puhul vali **Muuda rõhtvaate fookust** ja rõhtfoto puhul **Muuda püstvaate fookust**. Puuduta olulist kohta või lohista heledat ala ja vali **Salvesta**. Selle foto automaatse lõike saad taastada valikuga **Taasta automaatne**. Kui foto on parajasti raamil kärbituna, värskendatakse ekraani pärast salvestamist. Käsitsi valitud lõige säilib ka uue kirjelduse loomisel ja selle muutmine ei kasuta OpenAI-d.
+
+**Saada raamile** kuvab olemasoleva foto. **Lisa ja kuva** lisab uue faili. Kui lisatav või avatud 800 × 480 või 480 × 800 foto sarnaneb brauserisse laaditud galerii mõne vanema foto lõikega, pakub veebileht võimalust avada algfoto. Võrdlus toimub brauseris. Kui soovid siiski luua uue faili, vali üleslaadimisel **Lisa koopiana**.
 
 Varasemate fotode jaoks näitab `python3 tools/describe.py photopainter.local --crop-only` puuduva AI-kadreeringuga fotode arvu. Lisa `--apply`, et saata iga sellise aktiivse foto pisikoopia korra tasulisse analüüsi. Pealkirjad, märksõnad ja lemmikumärked säilivad. Prügikasti ei töödelda.
 

@@ -13,10 +13,18 @@ function draw() {
   ctx.drawImage(picture, (canvas.width - w) / 2 + x, (canvas.height - h) / 2 + y, w, h);
 }
 async function importPhoto(file) {
-  if (!file || editor.open || $('confirm').open) return;
+  if (!file || document.querySelector('dialog[open]:not(#importer)')) return;
   $('importer').close();
   try {
     picture = await createImageBitmap(file);
+    const original = findOriginal(picture);
+    $('useOriginal').hidden = !original;
+    $('send').textContent = original ? 'Lisa koopiana' : 'Lisa ja kuva';
+    $('useOriginal').onclick = () => {
+      if (!details.has(original)) return;
+      editor.close();
+      preview(original);
+    };
     x = y = 0;
     canvas.width = latest?.wide ? 800 : 480;
     canvas.height = latest?.wide ? 480 : 800;
@@ -42,6 +50,10 @@ document.addEventListener('paste', (e) => {
     e.preventDefault();
     importPhoto(file);
   }
+});
+// A drag within the gallery must never open the new-photo workflow.
+document.addEventListener('dragstart', (e) => {
+  if (e.target.closest('.tile, #framePhoto, dialog img')) e.preventDefault();
 });
 document.ondragover = (e) => {
   e.preventDefault();

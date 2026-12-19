@@ -13,9 +13,14 @@ function moveFocus(start) {
   lockFocus(locked());
 }
 $('focusEdit').onclick = () => {
-  focusBox = details.get(previewId)?.crop;
-  if (!focusBox || locked()) return;
-  $('focusOriginal').src = imgUrl(previewId);
+  const source = $('previewPhoto');
+  const box = details.get(previewId)?.crop;
+  if (!source.complete || !source.naturalWidth || !box || locked()) return;
+  const wide = source.naturalWidth > source.naturalHeight;
+  if (wide !== box.wide) return;
+  focusBox = box;
+  $('focusOriginal').src = source.src;
+  $('focusTitle').textContent = wide ? 'Rõhtfoto püstvaates' : 'Püstfoto rõhtvaates';
   $('focusImage').classList.toggle('wideSource', focusBox.wide);
   $('focusFormat').textContent = focusBox.wide ? 'Püstine lõige' : 'Rõhtne lõige';
   const redraw = latest.id === previewId && !latest.climate && latest.wide !== focusBox.wide;

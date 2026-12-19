@@ -113,7 +113,7 @@
         <section class="left" aria-label="Pildiraam">
           <div class="stage">
             <button id="framePhoto" class="frame" aria-label="Ava foto andmed">
-              <span class="mat"><img id="current" alt="Raami eelvaade" /></span>
+              <span class="mat"><img id="current" draggable="false" alt="Raami eelvaade" /></span>
             </button>
             <button class="icon" id="expand" aria-label="Foto andmed">
               <svg viewBox="0 0 24 24">
@@ -243,7 +243,7 @@
     </main>
     <dialog id="toneDialog">
       <h2>Värvid ja heledus</h2>
-      <img id="sample" alt="Värvide ja heleduse eelvaade" style="filter: url(#draft)" />
+      <img id="sample" draggable="false" alt="Värvide ja heleduse eelvaade" style="filter: url(#draft)" />
       <div class="row"><label for="brightness">Heledus</label><b id="brightnessValue"></b></div>
       <input type="range" min="-20" max="24" step="1" id="brightness" value="0" />
       <div class="row"><label for="saturation">Värviküllastus</label><b id="saturationValue"></b></div>
@@ -548,7 +548,8 @@
       </p>
     </dialog>
     <dialog id="editor">
-      <h2>Kadreeri foto</h2>
+      <h2>Lisa uus foto</h2>
+      <button id="useOriginal" hidden>Leidsin sarnase foto. Ava algfoto</button>
       <p>Lohista fotot või vähenda suurendust, et kogu pilt ära mahuks.</p>
       <canvas id="canvas" width="480" height="800"></canvas>
       <div class="row">
@@ -559,12 +560,14 @@
         Automaatne kirjeldamine on sees. Raam saadab väikese fotokoopia OpenAI-le tasuliseks analüüsiks.
       </p>
       <div class="actions">
-        <button id="cancel">Loobu</button><button class="primary" id="send">Saada raamile</button>
+        <button id="cancel">Loobu</button><button class="primary" id="send">Lisa ja kuva</button>
       </div>
     </dialog>
     <dialog id="preview">
       <h2>Foto andmed</h2>
-      <img id="previewPhoto" alt="Valitud foto" />
+      <img id="previewPhoto" alt="Galerii foto" draggable="false" />
+      <small id="originalSize"></small>
+      <button id="openOriginal" hidden>See näib olevat lõige. Ava algfoto</button>
       <button id="focusEdit" class="plain" hidden>Muuda fookust</button>
       <section id="photoDetails">
         <div class="row"><label for="title">Pealkiri</label><small id="source"></small></div>

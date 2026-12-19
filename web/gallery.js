@@ -49,7 +49,7 @@ async function loadCatalog(status) {
     drawGallery();
     if ($('preview').open && !editing) {
       fillDetails(previewId, true);
-      if (previewId !== 'room') framedPhoto($('previewPhoto'), previewId, status.wide);
+      if (previewId !== 'room') updateOriginalInfo();
       locks();
     }
   } catch {
@@ -85,6 +85,61 @@ const previewTargets = new WeakMap();
 function autoStart(box) {
   return box.start + Math.floor((box.span - 288) / 2);
 }
+function drawSlice(ctx, image, wide, start) {
+  const scale = (wide ? image.naturalHeight : image.naturalWidth) / 800;
+  ctx.drawImage(
+    image,
+    wide ? 0 : start * scale,
+    wide ? start * scale : 0,
+    wide ? image.naturalWidth : 288 * scale,
+    wide ? 288 * scale : image.naturalHeight,
+    0,
+    0,
+    ctx.canvas.width,
+    ctx.canvas.height,
+  );
+}
+
+// Only compare screen-sized copies with loaded gallery photos. No extra
+// downloads, and a visual match is a suggestion, never a change to the files.
+function findOriginal(image, id = Infinity) {
+  const width = image.naturalWidth || image.width,
+    height = image.naturalHeight || image.height;
+  const wide = width > height;
+  if (width !== (wide ? 800 : 480) || height !== (wide ? 480 : 800)) return;
+  const sample = document.createElement('canvas');
+  sample.width = wide ? 40 : 24;
+  sample.height = wide ? 24 : 40;
+  const ctx = sample.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  const pixels = () => ctx.getImageData(0, 0, sample.width, sample.height).data;
+  ctx.drawImage(image, 0, 0, sample.width, sample.height);
+  const target = pixels();
+  // Ignore featureless images. Their colour alone is not a useful match.
+  let contrast = 0;
+  for (let i = 4; i < target.length; i++) contrast += Math.abs(target[i] - target[i % 4]);
+  if (contrast < 8 * sample.width * sample.height * 3) return;
+  let best,
+    error = 5;
+  for (const tile of document.querySelectorAll('#gallery .tile')) {
+    const other = Number(tile.dataset.id);
+    const box = details.get(other)?.crop;
+    const source = tile.querySelector('img');
+    if (other >= id || !box || box.wide === wide || !source.complete || !source.naturalWidth) continue;
+    const sourceWide = source.naturalWidth > source.naturalHeight;
+    if (sourceWide !== box.wide) continue;
+    drawSlice(ctx, source, wide, box.manual ?? autoStart(box));
+    const data = pixels();
+    let difference = 0;
+    for (let i = 0; i < data.length; i++) difference += Math.abs(data[i] - target[i]);
+    const mean = difference / (sample.width * sample.height * 3);
+    if (mean < error) {
+      best = other;
+      error = mean;
+    }
+  }
+  return best;
+}
 function framedPhoto(target, id, wide) {
   const box = details.get(id)?.crop;
   const source = id ? imgUrl(id) : '';
@@ -119,18 +174,7 @@ function framedPhoto(target, id, wide) {
           canvas.width = wide ? 800 : 480;
           canvas.height = wide ? 480 : 800;
           const ctx = canvas.getContext('2d');
-          const scale = (wide ? image.naturalHeight : image.naturalWidth) / 800;
-          ctx.drawImage(
-            image,
-            wide ? 0 : start * scale,
-            wide ? start * scale : 0,
-            wide ? image.naturalWidth : 288 * scale,
-            wide ? 288 * scale : image.naturalHeight,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-          );
+          drawSlice(ctx, image, wide, start);
           return canvas.toDataURL('image/jpeg', 0.94);
         })
         .catch(() => {
@@ -198,7 +242,11 @@ function fillDetails(id, refreshing = false) {
 }
 function lockDetails(lock) {
   const have = details.has(previewId);
-  $('focusEdit').hidden = !details.get(previewId)?.crop;
+  const source = $('previewPhoto');
+  const box = details.get(previewId)?.crop;
+  const sourceWide = source.naturalWidth > source.naturalHeight;
+  $('focusEdit').hidden = !box || !source.complete || !source.naturalWidth || box.wide !== sourceWide;
+  $('openOriginal').disabled = lock || editing;
   $('focusEdit').disabled = lock || editing;
   if ($('focusDialog').open) lockFocus(lock || !have);
   $('editSave').disabled = lock || !have || !editing;
@@ -250,17 +298,35 @@ $('describe').onclick = () => {
   $('preview').close();
   post('/api/describe?id=' + previewId);
 };
+// A frame preview may already be cropped. Inspect and edit the stored JPEG.
+function updateOriginalInfo() {
+  const img = $('previewPhoto');
+  if (previewId === 'room' || !img.naturalWidth || !img.complete) return;
+  const wide = img.naturalWidth > img.naturalHeight;
+  $('originalSize').textContent =
+    (wide ? 'Rõhtfoto' : 'Püstfoto') + ' · ' + img.naturalWidth + ' × ' + img.naturalHeight;
+  $('focusEdit').textContent = wide ? 'Muuda püstvaate fookust' : 'Muuda rõhtvaate fookust';
+  const original = findOriginal(img, previewId);
+  $('openOriginal').hidden = !original;
+  $('openOriginal').onclick = () => {
+    if (!details.has(original) || editing || locked()) return;
+    $('preview').close();
+    preview(original);
+  };
+  locks();
+}
+$('previewPhoto').onload = updateOriginalInfo;
 function preview(id) {
   fillDetails(id);
   previewId = id;
-  const room = id === 'room',
-    current = room || (!latest.climate && latest.id === id);
+  const room = id === 'room';
   const url = room ? $('current').src : imgUrl(id);
-  if (room) {
-    previewTargets.delete($('previewPhoto'));
-    $('previewPhoto').src = url;
-  } else framedPhoto($('previewPhoto'), id, latest.wide);
-  $('previewPhoto').style.transform = current && latest.flip ? 'rotate(180deg)' : '';
+  const img = $('previewPhoto');
+  $('originalSize').textContent = '';
+  $('openOriginal').hidden = true;
+  img.src = url;
+  img.style.transform = room && latest.flip ? 'rotate(180deg)' : '';
+  updateOriginalInfo();
   $('save').href = url;
   $('save').download = room ? 'Sisekliima.bmp' : 'PhotoPainter-' + id + '.jpg';
   locks();
@@ -290,6 +356,7 @@ function cell(id) {
   b.dataset.id = id;
   cover.className = 'cover';
   im.loading = 'lazy';
+  im.draggable = false;
   im.alt = '';
   im.src = imgUrl(id);
   cover.append(im);
