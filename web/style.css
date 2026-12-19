@@ -454,10 +454,6 @@ textarea::placeholder {
 .notice:empty {
   display: none;
 }
-#more {
-  margin: 20px auto 0;
-  display: flex;
-}
 .danger {
   color: #b73936;
   border-color: #ebc0c2;
@@ -879,8 +875,13 @@ header .icon {
   fill: currentColor;
 }
 .management {
-  margin: 5px 0 9px;
-  min-height: 32px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 12px;
+  padding: 6px 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
   gap: 8px;
 }
 .management .plain {
@@ -895,9 +896,14 @@ header .icon {
 .management svg {
   width: 15px;
 }
+.management button {
+  min-height: 40px;
+}
+#manage[aria-pressed='true'] {
+  color: var(--accent);
+}
 #remove {
-  min-height: 32px;
-  padding: 5px 9px;
+  padding: 6px 12px;
   font-size: 13px;
 }
 .collection p {
@@ -917,6 +923,9 @@ header .icon {
 .cell {
   position: relative;
   min-width: 0;
+}
+.cell, .cell button {
+  scroll-margin-top: 68px;
 }
 .tile {
   display: block;

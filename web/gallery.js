@@ -1,4 +1,5 @@
 const selected = new Set();
+const galleryBatch = 12;
 let candidate = null,
   inTrash = false,
   favoritesOnly = false,
@@ -8,7 +9,8 @@ let managing = false,
   previewId,
   ids = [],
   removing = [],
-  visibleCount = 12;
+  galleryMatches = [],
+  visibleCount = galleryBatch;
 let details = new Map(),
   reading = 0,
   editing = false;
@@ -404,25 +406,46 @@ function cell(id) {
   };
   return wrap;
 }
+// Search the whole catalogue, but only create photo elements near the viewport.
+// Observing the new last cell also fills tall screens and ignores stale callbacks
+// after switching lists. Never replace the earlier cells when appending.
+const galleryObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => {
+      const last = $('gallery').lastElementChild;
+      if (!entries.some((entry) => entry.isIntersecting && entry.target === last)) return;
+      visibleCount += galleryBatch;
+      appendPhotos();
+      locks();
+    }, { rootMargin: '0px 0px 160px' })
+  : null;
+function appendPhotos() {
+  const grid = $('gallery');
+  galleryObserver?.disconnect();
+  const end = galleryObserver ? visibleCount : galleryMatches.length;
+  const batch = galleryMatches.slice(grid.childElementCount, end);
+  for (const id of batch) grid.append(cell(id));
+  if (grid.childElementCount < galleryMatches.length) galleryObserver.observe(grid.lastElementChild);
+}
 function drawGallery() {
   if (!latest) return;
   renderStage();
-  const filtered = matchingIds();
+  galleryMatches = matchingIds();
   const total = inTrash ? latest.trashCount || 0 : latest.count;
   $('heading').textContent = inTrash ? 'Prügikast' : 'Galerii';
   $('count').textContent = total + (total === 1 ? ' foto' : ' fotot');
   $('results').textContent =
     $('search').value || favoritesOnly
-      ? filtered.length + (filtered.length === 1 ? ' vaste' : ' vastet')
+      ? galleryMatches.length + (galleryMatches.length === 1 ? ' vaste' : ' vastet')
       : '';
-  $('empty').hidden = !!filtered.length;
+  $('empty').hidden = !!galleryMatches.length;
   $('empty').textContent = total
     ? 'Ühtegi vastet ei leitud.'
     : inTrash
       ? 'Prügikast on tühi.'
       : 'Lisa esimene foto või loo see pildisoovist.';
-  $('gallery').replaceChildren(...filtered.slice(0, visibleCount).map(cell));
-  $('more').hidden = visibleCount >= filtered.length;
+  $('gallery').replaceChildren();
+  appendPhotos();
+  $('manage').setAttribute('aria-pressed', managing);
   $('manage').querySelector('span').textContent = managing ? 'Valmis' : 'Halda';
   $('trash').querySelector('span').textContent =
     'Prügikast' + (latest.trashCount ? ' (' + latest.trashCount + ')' : '');
@@ -448,7 +471,7 @@ $('show').onclick = () => {
   if (typeof previewId === 'number') post('/api/show?id=' + previewId);
 };
 function resetFilter() {
-  visibleCount = 12;
+  visibleCount = galleryBatch;
   selected.clear();
   drawGallery();
 }
@@ -472,10 +495,6 @@ $('trash').onclick = $('returnGallery').onclick = () => {
 $('favorites').onclick = () => {
   favoritesOnly = !favoritesOnly;
   resetFilter();
-};
-$('more').onclick = () => {
-  visibleCount += 12;
-  drawGallery();
 };
 $('search').oninput = resetFilter;
 function confirmDelete(list, current = false) {

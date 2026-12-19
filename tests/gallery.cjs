@@ -210,7 +210,8 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       }
       if (path === '/') return r.fulfill({ contentType: 'text/html', body: html });
       if (path === '/api/status') return r.fulfill({ json: status });
-      if (path === '/api/trash') return r.fulfill({ json: trash });
+      if (path === '/api/trash')
+        return r.fulfill({ json: trash.filter((v) => !id || v.id < id).slice(0, 12) });
       if (path === '/api/catalog')
         return r.fulfill({ json: rows.filter((v) => !id || v.id < id).slice(0, 12) });
       if (path === '/api/photo' && id === 16)
@@ -225,11 +226,51 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
         });
       return r.abort();
     });
+    // Load multiple batches without replacing existing tiles or losing selections.
+    const extra = Array.from({ length: 24 }, (_, i) => ({ id: 39 - i, title: 'Rand ' + (39 - i) }));
+    rows.unshift(...extra);
+    status.count = rows.length;
+    status.photos = rows.slice(0, 12).map((r) => r.id);
+    for (const width of [1366, 320]) {
+      await p.setViewportSize({ width, height: 640 });
+      await p.goto('http://frame.local/');
+      await p.waitForSelector('.tile');
+      assert.equal(await p.locator('.tile').count(), 12);
+      assert.equal(await p.locator('#more').count(), 0);
+      await p.fill('#search', 'MÄEL LUMI');
+      assert.equal(await p.locator('.tile').getAttribute('data-id'), '1');
+      await p.fill('#search', '');
+      await p.click('#manage');
+      assert(await p.locator('.tile').first().isDisabled());
+      await p.locator('.tile').nth(1).click();
+      const first = await p.locator('.tile').nth(1).elementHandle();
+      for (const count of [24, 36, 39]) {
+        await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await p.waitForFunction((n) => $('gallery').childElementCount === n, count);
+        assert(await first.evaluate((b) => b.isConnected && b.getAttribute('aria-pressed') === 'true'));
+      }
+      await p.locator('.tile').last().click();
+      assert.equal(await p.innerText('#remove'), 'Kustuta (2)');
+      for (const id of ['manage', 'remove']) {
+        assert(await p.locator('#' + id).evaluate((b) => {
+          const r = b.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= 80 && b.contains(document.elementFromPoint(r.x + 5, r.y + 5));
+        }));
+      }
+      assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll('.tile')].map(b => b.dataset.id)).size), 39);
+      await p.click('#remove');
+      assert.match(await p.innerText('#question'), /2 fotot/);
+      await p.click('#keep');
+      await p.click('#manage');
+      assert.deepEqual(posts, []);
+      await p.evaluate(() => window.scrollTo(0, 0));
+    }
+    rows.splice(0, extra.length);
+    status.count = rows.length;
+    status.photos = rows.slice(0, 12).map((r) => r.id);
+    await p.setViewportSize({ width: 1366, height: 935 });
     await p.goto('http://frame.local/');
     await p.waitForSelector('.tile');
-    assert.equal(await p.locator('.tile').count(), 12);
-    await p.click('#more');
-    assert.equal(await p.locator('.tile').count(), 15);
     await p.fill('#search', 'MÄEL LUMI');
     assert.equal(await p.locator('.tile').count(), 1);
     await p.click('.tile');
