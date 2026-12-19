@@ -1,5 +1,8 @@
 // The frame always keeps the short axis. Only the long-axis start is editable.
-let focusBox, manualStart;
+let focusBox, manualStart, focusId;
+function usesRoomFocus(id) {
+  return latest.climate && latest.roomPhoto && latest.id === id && details.get(id)?.crop?.wide === latest.wide;
+}
 function lockFocus(lock) {
   $('focusSave').disabled = lock || manualStart === focusBox.manual;
   $('focusAuto').disabled = lock || manualStart === undefined;
@@ -18,18 +21,30 @@ $('focusEdit').onclick = () => {
   if (!source.complete || !source.naturalWidth || !box || locked()) return;
   const wide = source.naturalWidth > source.naturalHeight;
   if (wide !== box.wide) return;
-  focusBox = box;
-  $('focusOriginal').src = source.src;
-  $('focusTitle').textContent = wide ? 'Rõhtfoto püstvaates' : 'Püstfoto rõhtvaates';
-  $('focusImage').classList.toggle('wideSource', focusBox.wide);
-  $('focusFormat').textContent = focusBox.wide ? 'Püstine lõige' : 'Rõhtne lõige';
-  const redraw = latest.id === previewId && !latest.climate && latest.wide !== focusBox.wide;
-  $('focusNote').textContent = redraw
-    ? 'Salvestamisel uueneb ka raami ekraan.'
-    : 'Lõige salvestub sellele fotole. Originaal jääb alles.';
+  openFocus(previewId);
+};
+$('roomFocus').onclick = () => {
+  if (!locked() && usesRoomFocus(latest.id)) openFocus(latest.id);
+};
+function openFocus(id) {
+  focusId = id;
+  focusBox = details.get(id).crop;
+  const wide = focusBox.wide, strip = usesRoomFocus(id);
+  $('focusOriginal').src = imgUrl(id);
+  $('focusTitle').textContent = strip ? 'Pildiriba fookus' : wide ? 'Rõhtfoto püstvaates' : 'Püstfoto rõhtvaates';
+  $('focusImage').classList.toggle('wideSource', wide);
+  $('focusImage').classList.toggle('roomStrip', strip);
+  $('focusFormat').textContent = strip ? 'Pildiriba asukoht' : wide ? 'Püstine lõige' : 'Rõhtne lõige';
+  const redraw = latest.id === id && !latest.climate && latest.wide !== wide;
+  $('focusNote').textContent = strip
+    ? 'Pildiriba ja foto ' + (wide ? 'püstvaade' : 'rõhtvaade') +
+      ' kasutavad sama fookust. Salvestamisel uueneb kogu ekraan. Näidud jäävad samaks.'
+    : redraw
+      ? 'Salvestamisel uueneb ka raami ekraan.'
+      : 'Lõige salvestub sellele fotole. Originaal jääb alles.';
   moveFocus(focusBox.manual);
   $('focusDialog').showModal();
-};
+}
 $('focusOffset').oninput = (e) => moveFocus(Number(e.target.value));
 $('focusAuto').onclick = () => moveFocus(undefined);
 $('focusCancel').onclick = () => $('focusDialog').close();
@@ -56,13 +71,13 @@ function dragFocus(event) {
 }
 $('focusImage').onpointermove = $('focusImage').onpointerup = dragFocus;
 $('focusSave').onclick = async () => {
-  if (locked() || !details.has(previewId)) return;
-  const id = previewId,
+  if (locked() || !details.has(focusId)) return;
+  const id = focusId,
     start = manualStart ?? 'auto';
   await submit(async () => {
     await request('/api/focus?id=' + id + '&start=' + start);
     $('focusDialog').close();
-    if (previewId === id) $('preview').close();
+    if ($('preview').open && previewId === id) $('preview').close();
   });
   if (warning) $('focusNote').textContent = warning;
 };

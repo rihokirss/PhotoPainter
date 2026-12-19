@@ -11,6 +11,7 @@ enum class Action {
     Generate,
     Climate,
     MeasureRoom,
+    RefocusRoom,
     RoomMode,
     Orientation,
     Slides,

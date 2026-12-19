@@ -79,9 +79,14 @@ RoomSample sampleRoom(float temperature, float humidity) {
     return sample;
 }
 
-void cropRoomHeader(uint8_t *header, const uint8_t *photo, bool fromLandscape) {
-    // Centre the strip near the upper third, where faces usually sit in portraits.
-    const int firstRow = fromLandscape ? (panel::height - roomHeaderRows) / 2 : 140;
+void cropRoomHeader(uint8_t *header, const uint8_t *photo, bool fromLandscape, const SmartCrop &crop) {
+    // Keep the centre of the 288-row focus window, trimming six rows per edge.
+    // A fitted landscape already spans the whole strip. Never crop it twice.
+    int firstRow = 140; // Original fallback for portraits without focus metadata.
+    if (fromLandscape)
+        firstRow = (panel::height - roomHeaderRows) / 2;
+    else if (crop.valid() && !crop.wide)
+        firstRow = crop.focusStart() + (SmartCrop::window - roomHeaderRows) / 2;
     memmove(header, photo + firstRow * panel::width / 2, roomHeaderBytes);
     // A shallow arc leaves clear space above the temperature label.
     for (int x = 0; x < panel::width; ++x) {
@@ -91,6 +96,22 @@ void cropRoomHeader(uint8_t *header, const uint8_t *photo, bool fromLandscape) {
             uint8_t &v = header[(y * panel::width + x) / 2];
             v = x & 1 ? (v & 0xf0) | 1 : (v & 0x0f) | 0x10;
         }
+    }
+}
+
+void cropRoomSide(uint8_t *side, const uint8_t *photo, bool fromLandscape, const SmartCrop &crop) {
+    static_assert(roomSideWidth == SmartCrop::window, "Match the portrait focus window");
+    const int left = fromLandscape && crop.valid() && crop.wide ? crop.focusStart()
+                                                               : (panel::height - roomSideWidth) / 2;
+    for (int y = 0; y < panel::width; ++y) {
+        const auto src = photo + y * panel::height / 2 + left / 2;
+        auto dest = side + y * roomSideWidth / 2;
+        if (left % 2 == 0)
+            memcpy(dest, src, roomSideWidth / 2);
+        else
+            // Odd starting columns straddle packed four-bit ink pairs.
+            for (int i = 0; i < roomSideWidth / 2; ++i)
+                dest[i] = uint8_t((src[i] << 4) | (src[i + 1] >> 4));
     }
 }
 

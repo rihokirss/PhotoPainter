@@ -215,7 +215,8 @@ function renderStage() {
   if (testing) $('state').textContent = 'Raamil on töötluste võrdlus';
   $('frameActions').hidden = !!candidate || !!testing;
   $('pickActions').hidden = $('delayHint').hidden = !candidate;
-  $('details').hidden = room;
+  $('details').hidden = $('light').hidden = room;
+  $('roomFocus').hidden = !room || !usesRoomFocus(latest.id);
   img.style.visibility = id ? 'visible' : 'hidden';
   if (!id || room) previewTargets.delete(img);
   if (!id) img.removeAttribute('src');
@@ -255,7 +256,7 @@ function lockDetails(lock) {
   $('focusEdit').hidden = !box || !source.complete || !source.naturalWidth || box.wide !== sourceWide;
   $('openOriginal').disabled = lock || editing;
   $('focusEdit').disabled = lock || editing;
-  if ($('focusDialog').open) lockFocus(lock || !have);
+  if ($('focusDialog').open) lockFocus(lock || !details.has(focusId));
   $('editSave').disabled = lock || !have || !editing;
   $('hint').disabled = !$('title').value.trim() && !$('tags').value.trim();
   $('describe').disabled = lock || !have || editing || !latest?.aiReady;

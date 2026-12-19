@@ -82,6 +82,7 @@ void Frame::updateStatus() {
     const auto room = gallery.climate();
     status["roomMode"] = int(roomAuto);
     status["roomPhoto"] = room.valid == roomWithPhoto;
+    status["roomRevision"] = gallery.climateRevision();
     status["roomAt"] = room.date;
     status["flip"] = gallery.flipped;
     const auto tone = gallery.tone();

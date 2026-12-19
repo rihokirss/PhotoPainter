@@ -1314,6 +1314,12 @@ canvas[width='800'] {
   height: 100%;
   width: 36%;
 }
+/* The portrait header uses the inner 276 rows of the 288-row focus window. */
+.roomStrip:not(.wideSource) #focusWindow {
+  top: calc(var(--offset) + 0.75%);
+  height: 34.5%;
+  border-radius: 0 0 50% 50% / 0 0 9% 9%;
+}
 #focusNote {
   display: block;
   color: var(--muted);

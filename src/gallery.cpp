@@ -150,7 +150,7 @@ bool Gallery::setFocus(uint32_t id, int start, bool &redraw) {
     if (!exists(id) || (start != -1 && !SmartCrop::validStart(start))) return false;
     auto row = catalog.get(id);
     if (!row.crop.valid()) return false;
-    redraw = current == id && !room.valid && landscape != row.crop.wide;
+    redraw = current == id && (room.valid == roomWithPhoto || (!room.valid && landscape != row.crop.wide));
     if (row.crop.manual == start) return true;
     row.crop.manual = start;
     if (!catalog.save(id, row)) return false;
@@ -234,18 +234,49 @@ bool Gallery::loadRoomHeader() {
     const uint8_t *jpeg;
     size_t size;
     if (!read(current, jpeg, size)) return false;
+    const auto crop = catalog.get(current).crop;
     bool fromLandscape = false;
     bool ok = renderPhoto(jpeg, size, frame, colors, false, &fromLandscape);
     if (ok) {
-        cropRoomHeader(roomHeader, frame, fromLandscape);
+        cropRoomHeader(roomHeader, frame, fromLandscape, crop);
         ok = renderPhoto(jpeg, size, frame, colors, true);
     }
     release(jpeg);
-    if (ok) {
-        for (int y = 0; y < panel::width; ++y)
-            memcpy(roomHeader + roomHeaderBytes + y * roomSideWidth / 2,
-                   frame + y * panel::height / 2 + (panel::height - roomSideWidth) / 4, roomSideWidth / 2);
+    if (ok) cropRoomSide(roomHeader + roomHeaderBytes, frame, fromLandscape, crop);
+    return ok;
+}
+
+bool Gallery::refocusRoom(uint32_t id) {
+    const auto sample = climate();
+    if (id != current || !roomHeader || sample.valid != roomWithPhoto) return false;
+    const auto crop = catalog.get(id).crop;
+    if (!crop.valid()) return false;
+    // Only the strip along the source's long axis changes. Keep the published
+    // preview and the original measurement intact until the panel confirms.
+    const uint8_t *jpeg;
+    size_t size;
+    if (!read(id, jpeg, size)) return false;
+    bool wide = false;
+    bool ok = renderPhoto(jpeg, size, frame, colors, crop.wide, &wide);
+    release(jpeg);
+    if (!ok || wide != crop.wide) return false;
+    const auto bytes = wide ? roomSideBytes : roomHeaderBytes;
+    auto strip = static_cast<uint8_t *>(ps_malloc(bytes));
+    if (!strip) return false;
+    if (wide)
+        cropRoomSide(strip, frame, wide, crop);
+    else
+        cropRoomHeader(strip, frame, wide, crop);
+    if (wide == landscape) {
+        drawRoom(frame, sample, strip, wide);
+        ok = hashFrame() && refresh(id, false, &sample);
     }
+    if (ok) {
+        std::lock_guard<std::mutex> guard(dataLock);
+        memcpy(roomHeader + (wide ? roomHeaderBytes : 0), strip, bytes);
+        if (wide == landscape) ++roomRevision;
+    }
+    free(strip);
     return ok;
 }
 

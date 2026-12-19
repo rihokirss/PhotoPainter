@@ -230,7 +230,7 @@ esp_err_t post(httpd_req_t *req) {
         lastActivity = millis();
         galleryChanged = true;
         if (redraw) {
-            job = {Action::Show, id};
+            job = {images->climate().valid ? Action::RefocusRoom : Action::Show, id};
             if (xQueueSend(commands, &job, 0) != pdTRUE)
                 return reject("Fookus salvestati, kuid ekraan ei uuenenud");
             httpd_resp_set_status(req, "202 Accepted");

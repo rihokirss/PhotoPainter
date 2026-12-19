@@ -86,6 +86,7 @@ function locks() {
   $('rotate').disabled = lock || blank;
   $('climate').disabled = lock || (!latest?.id && latest?.climate);
   $('light').disabled = lock || latest?.climate || blank;
+  $('roomFocus').disabled = lock;
   $('restorePhoto').disabled = lock;
   const processing = $('processing').checked;
   const changed = processing !== latest?.processing || toneKeys.some((k) => Number($(k).value) !== latest?.[k]);
@@ -149,7 +150,8 @@ function display(s) {
   if (!old || toneKeys.some((k) => old[k] !== s[k])) curve('tone', s);
   document.body.classList.toggle('landscape', !!s.wide);
   displaySettings(s);
-  if (s.climate && (old?.roomAt !== s.roomAt || old?.wide !== s.wide || old?.roomPhoto !== s.roomPhoto))
+  if (s.climate && (old?.roomAt !== s.roomAt || old?.wide !== s.wide ||
+      old?.roomPhoto !== s.roomPhoto || old?.roomRevision !== s.roomRevision))
     $('current').removeAttribute('src');
   renderStage();
   $('toggle').textContent = s.climate ? 'Taasta foto' : 'Kuva näidud';

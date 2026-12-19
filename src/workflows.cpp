@@ -109,6 +109,10 @@ void Frame::showJob(Job job) {
         return createImage(prompt);
     }
     const auto room = gallery.climate();
+    if (job.action == Action::RefocusRoom) {
+        setState("Uuendan sisekliima pildiriba");
+        return finish(gallery.refocusRoom(job.id) ? nullptr : "Fookus salvestati, kuid pildiriba ei uuenenud");
+    }
     if (job.action == Action::Slides) {
         if (!prefs.putUInt("slideMin", job.id)) return finish("Intervalli ei saanud salvestada");
         slideMinutes = job.id;

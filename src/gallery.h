@@ -41,6 +41,8 @@ class Gallery {
     bool orient(bool wide);
     bool canSlide() const;
     bool showClimate(const RoomSample &sample, bool rotate = false);
+    bool refocusRoom(uint32_t id);
+    uint32_t climateRevision() const { return roomRevision; }
     bool show(uint32_t id, bool rotate = false);
     bool compareDithering(uint32_t id, DitherMode mode);
     DitherMode comparisonMode() const { return comparison; }
@@ -78,6 +80,7 @@ class Gallery {
     const uint8_t *art(const RoomSample &sample, bool wide) const;
     mutable std::mutex dataLock;
     RoomSample room{};
+    uint32_t roomRevision = 0;
     uint8_t *roomHeader = nullptr;
     bool loadRoomHeader();
 };
