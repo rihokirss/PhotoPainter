@@ -384,6 +384,19 @@
                 </select>
               </div>
               <small id="chargeStatus"></small>
+              <details id="batteryInfo">
+                <summary>Aku diagnostika</summary>
+                <dl>
+                  <div><dt>Aku pinge</dt><dd id="batteryVoltage"></dd></div>
+                  <div><dt>Toitekiibi olek</dt><dd id="actualCharge"></dd></div>
+                  <div><dt>Laadimisfaas</dt><dd id="chargePhase"></dd></div>
+                  <div><dt>Lõpetamine voolu järgi</dt><dd id="chargeLimit"></dd></div>
+                  <div><dt>Viimati täis tuvastatud</dt><dd id="lastFull"></dd></div>
+                </dl>
+                <small>Roheline sähvatus algab ka 100% juures või pärast 15 minutit 99% peal.
+                  Laadimise ajal püsib see kuni näit langeb alla 98%.
+                  Aeg salvestub ainult siis, kui toitekiip kinnitab täislaadimist.</small>
+              </details>
               <details id="lightGuide">
                 <summary>Tulede tähendused</summary>
                 <small class="lamp red" id="redHint"></small>

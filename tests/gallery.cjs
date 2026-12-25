@@ -681,8 +681,17 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     await p.click('#lightGuide summary');
     assert.match(await p.innerText('#greenHint'), /täis akut/);
     assert.match(await p.innerText('#redHint'), /laadimist/);
-    for (const [charge, usb, battery, badge, detail] of [
-      ['charging', true, 100, 'Laeb 100%', 'Aku laeb · 100%'],
+    assert(!await p.locator('#batteryInfo').evaluate((d) => d.open));
+    await p.click('#batteryInfo summary');
+    assert.equal(await p.textContent('#lastFull'), 'Andmed puuduvad');
+    assert.equal(await p.textContent('#batteryVoltage'), '—');
+    assert.equal(await p.textContent('#chargeLimit'), '—');
+    Object.assign(status, { batteryMv: 4187, chargePhase: 3, terminationEnabled: true,
+      terminationMa: 125, lastFull: 1750000000 });
+    for (const [charge, usb, battery, badge, detail, nearFull = false] of [
+      ['charging', true, 99, 'Laeb 99%', 'Aku laeb · 99%'],
+      ['charging', true, 99, '99%', '99% · Praktiliselt täis', true],
+      ['charging', true, 100, '100%', '100% · Praktiliselt täis', true],
       ['full', true, 100, 'Täis', 'Aku täis · 100%'],
       ['idle', true, 96, '96%', 'USB · aku ei lae · 96%'],
       ['noBattery', true, -1, 'USB', 'USB · akut ei tuvastatud'],
@@ -691,16 +700,29 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       ['battery', false, 15, '15%', 'Aku hakkab tühjaks saama · 15%'],
       ['battery', false, 16, '16%', 'Akutoide · 16%'],
     ]) {
-      Object.assign(status, { charge, usb, battery });
+      Object.assign(status, { charge, usb, battery, nearFull });
       await p.evaluate(() => refresh());
       assert.equal(await p.textContent('#battery'), badge);
       assert(await p.locator('#battery').evaluate((el) => el.offsetHeight < 24));
       assert.equal(await p.textContent('#chargeStatus'), detail);
+      if (nearFull) {
+        assert.equal(await p.textContent('#actualCharge'), 'Aku laeb');
+        assert.equal(await p.textContent('#batteryVoltage'), '4,187 V');
+        assert.equal(await p.textContent('#chargePhase'), 'Püsipinge');
+        assert.equal(await p.textContent('#chargeLimit'), 'Sees · 125\u00a0mA');
+        assert.match(await p.textContent('#lastFull'), /[0-9]/);
+        if (process.env.PP_SCREENSHOTS && battery === 99)
+          await p.locator('#info').screenshot({ path: '/tmp/pp-charge320.png' });
+      }
       assert.equal(await p.textContent('#power'), detail);
       assert(await p.locator('header .shell, .prefsBody').evaluateAll((els) =>
         els.every((d) => d.scrollWidth <= d.clientWidth)));
     }
     await p.setViewportSize({ width: 1100, height: 800 });
+    status.terminationEnabled = false;
+    await p.evaluate(() => refresh());
+    assert.equal(await p.textContent('#chargeLimit'), 'Väljas');
+    await p.click('#batteryInfo summary');
     assert.equal(await p.inputValue('#lightMode'), '0');
     await p.selectOption('#lightMode', '1');
     await p.waitForFunction(() => !pending && latest.quietLights);

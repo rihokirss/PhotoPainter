@@ -193,6 +193,8 @@ void readPower(Readings &r) {
     r.usb = power >= 0 && (power & 0x20);
     const int charger = present && r.usb ? readReg(0x34, 0x01) : -1;
     r.charge = indicators::decode(power, charger);
+    r.phase = charger >= 0 && (charger & 7) <= 5 ? charger & 7 : -1;
+    if (!present) r.batteryMv = -1;
     const int percent = present ? readReg(0x34, 0xa4) : -1;
     r.battery = percent >= 0 && percent <= 100 ? percent : -1;
 }
@@ -200,6 +202,19 @@ void readPower(Readings &r) {
 Readings measure() {
     Readings r;
     readPower(r);
+    if (axp2101) {
+        r.termination = readReg(0x34, 0x63);
+        const int channels = readReg(0x34, 0x30);
+        if (channels >= 0 && (channels & 1) && (r.battery >= 0 || r.phase >= 0)) {
+            // Read both bytes in one transaction so a conversion cannot split the sample.
+            Wire.beginTransmission(0x34);
+            Wire.write(0x34);
+            if (!Wire.endTransmission(false) && Wire.requestFrom(uint8_t(0x34), uint8_t(2)) == 2) {
+                const int high = Wire.read();
+                r.batteryMv = indicators::voltageMv(high, Wire.read());
+            }
+        }
+    }
     if (!writeReg(0x70, 0x35, 0x17)) return r;
     delay(2);
     if (writeReg(0x70, 0x78, 0x66)) {

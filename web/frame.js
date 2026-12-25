@@ -181,7 +181,8 @@ function display(s) {
   $('roomTemp').textContent = $('temp').textContent;
   $('roomHumidity').textContent = $('humidity').textContent;
   const percent = s.battery >= 0 ? s.battery + '%' : '';
-  const charging = s.charge === 'charging';
+  const nearFull = s.charge === 'charging' && s.nearFull;
+  const charging = s.charge === 'charging' && !nearFull;
   const powerState = {
     charging: 'Aku laeb',
     full: 'Aku täis',
@@ -189,7 +190,9 @@ function display(s) {
     noBattery: 'USB · akut ei tuvastatud',
     battery: percent && s.battery <= 15 ? 'Aku hakkab tühjaks saama' : 'Akutoide',
   }[s.charge] || (s.usb ? 'USB · laadimisolek teadmata' : 'Toide teadmata');
-  const power = percent ? powerState + ' · ' + percent : powerState;
+  const power = nearFull ? percent + ' · Praktiliselt täis'
+    : percent ? powerState + ' · ' + percent : powerState;
+  $('actualCharge').textContent = powerState;
   $('battery').textContent = charging ? ('Laeb ' + percent).trim()
     : s.charge === 'full' ? 'Täis' : percent || (s.usb ? 'USB' : '—');
   $('powerSignal').title = power;

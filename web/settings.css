@@ -409,6 +409,13 @@
   display: block;
   margin: 8px 0 12px;
 }
+#batteryInfo {
+  margin-bottom: 10px;
+}
+#batteryInfo dd {
+  overflow-wrap: anywhere;
+}
+#batteryInfo summary,
 #lightGuide summary {
   font-size: 14px;
   font-weight: 600;

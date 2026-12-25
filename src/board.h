@@ -10,7 +10,7 @@ constexpr int redPin = 45;
 struct Readings {
     float temperature = NAN;
     float humidity = NAN;
-    int battery = -1;
+    int battery = -1, batteryMv = -1, termination = -1, phase = -1;
     bool usb = false;
     indicators::Charge charge = indicators::Charge::Unknown;
     bool onBattery() const { return charge == indicators::Charge::Battery; }

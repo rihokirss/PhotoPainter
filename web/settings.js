@@ -107,12 +107,23 @@ let shownName;
 $('lightMode').onchange = () => post('/api/lights?id=' + $('lightMode').value);
 $('testLights').onclick = () => post('/api/test-lights');
 function displayDevice(s) {
+  $('batteryVoltage').textContent = s.batteryMv > 0
+    ? (s.batteryMv / 1000).toFixed(3).replace('.', ',') + ' V' : '—';
+  $('chargePhase').textContent = [
+    'Väike algvool', 'Eellaadimine', 'Püsivool', 'Püsipinge', 'Lõpetatud', 'Peatatud',
+  ][s.chargePhase] || '—';
+  $('chargeLimit').textContent = s.terminationEnabled == null ? '—'
+    : !s.terminationEnabled ? 'Väljas'
+    : s.terminationMa >= 0 ? 'Sees · ' + s.terminationMa + '\u00a0mA' : 'Sees · piir teadmata';
+  $('lastFull').textContent = s.lastFull
+    ? new Date(s.lastFull * 1000).toLocaleString('et-EE', { dateStyle: 'short', timeStyle: 'short' })
+    : 'Andmed puuduvad';
   $('lightMode').value = s.quietLights ? '1' : '0';
   $('redHint').textContent = s.quietLights
     ? 'Punane vilgub vea korral kiiresti 3 sekundit. Aku ja töö märguanded on väljas.'
     : 'Püsiv punane näitab laadimist. Sähvatus iga 3 s järel tähendab, et akut on kuni 15%. Vea korral vilgub punane kiiresti 10 sekundit.';
   $('greenHint').textContent = 'Püsiv roheline näitab aktiivset mikrofoni.' +
-    (s.quietLights ? '' : ' Sähvatus iga 3 s järel tähendab täis akut USB-toitel. Ühtlane vilkumine näitab pildi töötlemist või uuendust.');
+    (s.quietLights ? '' : ' Sähvatus iga 3 s järel tähendab täis või praktiliselt täis akut USB-toitel. Ühtlane vilkumine näitab pildi töötlemist või uuendust.');
   $('lightResult').textContent =
     s.busy && s.state.startsWith('Märgutulede test')
       ? s.state

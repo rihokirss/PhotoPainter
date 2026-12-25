@@ -62,7 +62,7 @@ bool Frame::clockReady() {
 }
 
 void Frame::updateStatus() {
-    DynamicJsonDocument status(4608);
+    DynamicJsonDocument status(4864);
     status["state"] = state;
     status["wake"] = boardWakeReason();
     status["busy"] = busy.load();
@@ -97,6 +97,12 @@ void Frame::updateStatus() {
     status["battery"] = readings.battery;
     status["usb"] = readings.usb;
     status["charge"] = indicators::name(readings.charge);
+    status["nearFull"] = chargeDisplay.nearFull && readings.charge == indicators::Charge::Charging;
+    status["batteryMv"] = readings.batteryMv;
+    status["chargePhase"] = readings.phase;
+    if (readings.termination >= 0) status["terminationEnabled"] = bool(readings.termination & 0x10);
+    status["terminationMa"] = indicators::terminationMa(readings.termination);
+    status["lastFull"] = chargeDisplay.lastFull;
     status["temperature"] = readings.temperature;
     status["humidity"] = readings.humidity;
     status["rssi"] = WiFi.RSSI();
@@ -153,9 +159,18 @@ void Frame::updateStatus() {
     publishStatus(json);
 }
 
+void Frame::samplePower(bool sensors) {
+    if (sensors)
+        readings = measure();
+    else
+        readPower(readings);
+    if (chargeDisplay.sample(readings.charge, readings.battery, millis(), clockReady() ? time(nullptr) : 0))
+        prefs.putUInt("lastFull", chargeDisplay.lastFull);
+}
+
 void Frame::idleLights() {
     const auto mode = indicators::idle(readings.charge, readings.battery, quietLights, blinkingError,
-                                       millis() - errorSince);
+                                       millis() - errorSince, chargeDisplay.nearFull);
     blinkingError = mode == indicators::Mode::Error;
     setLights(mode);
 }
@@ -175,7 +190,7 @@ void Frame::setState(const char *message, indicators::Mode mode) {
 
 void Frame::finish(const char *error) {
     lastActivity = millis();
-    readPower(readings);
+    samplePower();
     busy = false;
     setState(error ? error : "Valmis", error ? indicators::Mode::Error : indicators::Mode::Off);
 }
@@ -188,9 +203,11 @@ void Frame::setup() {
     prefs.begin("painter");
     quietLights = prefs.getBool("quietLights", false);
     lastCheck = prefs.getUInt("lastCheck", 0);
+    chargeDisplay.lastFull = prefs.getUInt("lastFull", 0);
+    chargeDisplay.confirmed = chargeDisplay.lastFull != 0;
     localName = prefs.getString("localName", "raam");
     if (!validLocalName(localName.c_str())) localName = "raam";
-    readings = measure();
+    samplePower(true);
     idleLights();
     lastSeconds = prefs.getUInt("duration", 0);
     autoDescribe = prefs.getBool("autoDescribe", false);
@@ -225,7 +242,7 @@ void Frame::setup() {
             failed = blinkingError = true;
             errorSince = millis();
         } else {
-            readings = measure();
+            samplePower(true);
             if (readings.onBattery() && digitalRead(keyPin) &&
                 !(clockReady() && !release::untilCheck(time(nullptr), lastCheck) &&
                   release::powered(false, readings.battery)))
@@ -278,7 +295,7 @@ const char *Frame::runScheduled() {
     scheduleStart = millis();
     if (!quietLights) setLights(indicators::Mode::Work);
     if (gallery.climate().valid) {
-        readings = measure();
+        samplePower(true);
         if (!isfinite(readings.temperature) || !isfinite(readings.humidity) || !clockReady())
             return "Näitude uuendamiseks puudub kellaaeg või mõõtmine";
         const auto next = sampleRoom(readings.temperature, readings.humidity);
@@ -324,7 +341,7 @@ void Frame::sleepNow() {
         }
     }
     // A cable inserted just before clearing stale PMIC events must still wake Wi-Fi.
-    readPower(readings);
+    samplePower();
     if (readings.usb) {
         delayMs = 1000;
         updateWake = true;
@@ -423,14 +440,18 @@ void Frame::loop() {
     if (galleryChanged.exchange(false)) updateStatus();
     if (now - lastSensors > 10000) {
         lastSensors = lastPower = now;
-        readings = measure();
+        samplePower(true);
         if (!busy) idleLights();
         updateStatus();
     } else if (!busy && now - lastPower >= 1000) {
         lastPower = now;
         const auto old = readings;
-        readPower(readings);
-        if (old.charge != readings.charge || old.usb != readings.usb || old.battery != readings.battery) {
+        const bool nearFull = chargeDisplay.nearFull;
+        const auto lastFull = chargeDisplay.lastFull;
+        samplePower();
+        if (old.charge != readings.charge || old.usb != readings.usb || old.battery != readings.battery ||
+            old.phase != readings.phase || nearFull != chargeDisplay.nearFull ||
+            lastFull != chargeDisplay.lastFull) {
             idleLights();
             updateStatus();
         }
@@ -471,7 +492,7 @@ void Frame::loop() {
     }
     if (readings.onBattery() && digitalRead(keyPin) && millis() - lastActivity.load() > 120000 &&
         !busy.exchange(true)) {
-        readings = measure();
+        samplePower(true);
         if (readings.onBattery()) {
             WiFi.mode(WIFI_OFF);
             sleepNow();

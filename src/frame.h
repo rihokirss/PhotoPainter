@@ -18,6 +18,8 @@ class Frame {
     Roaming roaming;
     Gallery gallery;
     Readings readings;
+    indicators::ChargeDisplay chargeDisplay;
+    void samplePower(bool sensors = false);
     String apiKey;
     const char *keyResult = "";
     bool keyError = false;

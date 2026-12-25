@@ -114,7 +114,7 @@ void Frame::showJob(Job job) {
     if (job.action == Action::Climate && room.valid && !gallery.selected())
         return finish("Lisa galeriisse foto");
     if ((job.action == Action::Climate && !room.valid) || job.action == Action::MeasureRoom) {
-        readings = measure();
+        samplePower(true);
         if (!isfinite(readings.temperature) || !isfinite(readings.humidity))
             return finish("Andurit ei saanud lugeda");
     }

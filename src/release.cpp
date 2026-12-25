@@ -87,7 +87,7 @@ const char *install(const release::Manifest &m, const uint8_t hash[32]) {
 } // namespace
 
 void Frame::checkRelease() {
-    readings = measure();
+    samplePower(true);
     if (!release::powered(readings.usb, readings.battery)) return finish("Ühenda laadija");
     if (!clockReady() || !WiFi.isConnected()) return finish("Ootan Wi-Fi ühendust ja võrgukella");
     lastCheck = time(nullptr);

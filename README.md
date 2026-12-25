@@ -40,13 +40,17 @@ Püstine 480 × 800 või rõhtne 800 × 480 fotoraam Waveshare ESP32-S3-PhotoPai
 
 | Tagumine tuli | Tähendus tavarežiimis |
 | --- | --- |
-| Punane põleb pidevalt | Aku laeb. Laadimine võib jätkuda ka 100% näidu juures. |
-| Roheline sähvatab iga 3 sekundi järel | Aku on USB-toitel täis. |
+| Punane põleb pidevalt | Aku laeb. |
+| Roheline sähvatab iga 3 sekundi järel | Aku on USB-toitel täis või praktiliselt täis. |
 | Punane sähvatab iga 3 sekundi järel | Raam töötab akul ja laetust on kuni 15%. |
 | Punane vilgub kiiresti | Tõrge. Tuli vilgub kuni 10 sekundit. Vaata teadet veebis. |
 | Roheline põleb pidevalt | Live edastab mikrofonist heli või käib kohalik mikrofonitest. |
 | Roheline vilgub ühtlaselt | Käib pilditöötlus, ekraani värskendamine, uuenduse kontroll või paigaldus. |
 | Roheline vilgub Wi-Fi seadistamisel | Aeglaselt seadistuse ajal, kiiresti KEY kinnitust oodates. |
+
+**Praktiliselt täis** ilmub laadimise ajal kohe 100% juures või siis, kui raam on mõõtnud 99% vähemalt 15 minutit. Roheline sähvatus püsib laadimise ajal ka 98% juures. Alla 98% süttib uuesti punane. Laadija eemaldamisel arvestus lõpeb. **Aku täis** tähendab, et toitekiip kinnitas laadimise lõppu.
+
+**Raami seaded → Seade → Märgutuled → Aku diagnostika** näitab aku pinget, toitekiibi tegelikku olekut, laadimisfaasi, voolupõhise lõpetamise seadet ja viimase kinnitatud täisoleku tuvastamise aega. Milliamprites on näidatud lõpetamise piir. Raam ei mõõda siin laadimisvoolu. Kinnitatud aeg säilib pärast taaskäivitust. Varasemate versioonide kohta ajalugu puudub.
 
 Toimingute järel taastub aku märguanne. Tavalisel akutoitel ja sügavas unes on mõlemad tuled kustunud. Kui USB-toitel kumbki tuli ei põle, vaata seadetest, kas laadimine on peatunud, aku puudub või olek on teadmata.
 
