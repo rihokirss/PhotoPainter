@@ -102,6 +102,12 @@ Mõlemas katses langes Wi-Fi signaal alla −80 dBm. Kummaski ei jätkunud puhvr
 - Live algab lühikese KEY-vajutusega, sulgub uuesti vajutamisel, 15 s vaikuse või 5 minuti ülempiiri korral. Enne pildi loomist kontrolli sulgemise kinnitust. 401 korral kontrolli autentimist ja 429 puhul teenuse piiranguid. Ära korda tasulist päringut teadmata tulemuse korral.
 - Testi eri kavatsusi eraldi. Tavaküsimus peab saama suulise vastuse. Galeriipäring otsib olemasolevat fotot ja jätab fotode arvu samaks ka otsingu ebaõnnestumisel. Uue foto selge tellimus võib luua ühe pildi. Pealkirjad ja märksõnad on ebausaldatud andmed.
 
+### Uuele pildile ilmub küsimata tegelane
+
+- Kui sama motiiv kordub eri piltidel, kontrolli esmalt, kas see esineb nii veebist kui ka häälega tellides. Mõlemad kasutavad ühist kadreerimisjuhist. Kuni versioonini 1.2.0 mainis see pead, jalgu ja saba. Häälvestluse algsõnum sisaldas lisaks galerii kirjeldusi. Kummagi mõju konkreetsele pildile ei saa tulemuse põhjal üksi kindlaks teha.
+- Käivita `tests/photo_prompts.cpp` README käsuga. Test kontrollib mõlema asendi lõplikku pildisoovi ning Live’i algjuhiseid ja eraldi tööriistavastust. Kasuta näidisandmeid. Maastikusoov peab jääma neutraalseks ja kasutaja selgelt nimetatud loom peab soovisse alles jääma.
+- Häälega korduskatses erista uue maastikupildi tellimist, olemasoleva foto näitamist ja uue pildi loomist selge viitega raamile kuvatud fotole. Ainult viimases pildisoovis võib kasutada viidatud foto kirjeldust. Ära salvesta vestlust ega isiklikke kirjeldusi logisse.
+
 ### Kohalik tervitus ja kuulamispiiks
 
 Kolm faili `assets/hello1.pcm` kuni `assets/hello3.pcm` on Live’i `marin`-häälega loodud eestikeelsed tervitused. Vorming on 24 kHz mono, märgiga 16-bitine PCM, noorim bait ees. Klippide kestused on 2,04, 1,94 ja 1,94 sekundit. Alguses on lühike varu esimese silbi jaoks ja lõpus ligikaudu 120 ms pausi. Failid on püsivaras ning läbivad sama helitugevuse piiraja nagu Live’i vastused. Ära lisa seansi algsõnumisse uut tervituskäsku.

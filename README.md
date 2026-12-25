@@ -54,7 +54,7 @@ Kui automaatne kirjeldamine on sisse lülitatud, saadab raam pärast uue foto sa
 
 Jõudeolekus loeb raam galerii tekstivihjed ükshaaval mällu. Pärast lühikest KEY-vajutust valmistab raam heli ette ja loob samal ajal turvalise võrguühenduse. Live’i seanss algab siis, kui mõlemad on valmis.
 
-Live’i alustamisel saadetakse OpenAI-le tekstivihjetena praeguse ja kuni 16 hiljutise foto pealkirju ja märksõnu, kokku umbes 2400 baiti. See hõlmab ka käsitsi muudetud teksti. Automaatse kirjeldamise lüliti juhib uute fotokoopiate saatmist. Kohalik häälpäringu vasteotsing hõlmab kogu galeriid.
+Live’i algsõnum ei sisalda galerii kirjeldusi. Kui küsid galerii kohta või viitad konkreetsele fotole, saab häälassistent küsida eraldi praeguse ja kuni 16 hiljutise foto pealkirju ja märksõnu, kokku kuni 2400 baiti. See hõlmab ka käsitsi muudetud teksti. Kustutamise kinnitamiseks saab Live foto nime. Uue pildi puhul on assistendil juhis kasutada varasema foto detaile ainult sinu selgel soovil. Kohalik häälpäringu vasteotsing hõlmab kogu galeriid.
 
 Fotod salvestatakse microSD-kaardi kausta `/PainterAI` või kaardi puudumisel sisemällu. Kindlat fotode arvu piiri pole ja vanu fotosid ei kustutata automaatselt. Uue pildipäringu jaoks kontrollib raam enne alustamist, kas salvestusruumi jätkub ka suurima vastuse jaoks. Sama numbriga `.json`-failis on pealkiri, komadega eraldatud märksõnad ning automaatse kirjelduse ja lemmiku märked. Prügikastis on foto nimi kujul `<id>.<unix-aeg>.trash`. Ruumi vabaneb alles siis, kui raam kustutab vähemalt 30 päeva prügikastis olnud failid koos kirjeldustega. Kontroll toimub pärast võrgukella käivitumist ja seejärel kord tunnis, kui raam on ärkvel ja vaba. Ära kasuta seda kausta ainsa varukoopiana.
 
@@ -137,14 +137,14 @@ Riistvara mõõtmised, varasemate vigade põhjused ja korduskatsed on kirjas [Ph
 | Salvestus, kirjeldused, otsing | `src/gallery.cpp`, `src/catalog.cpp`, `src/photo_search.h`, `src/voice_hints.h`, `src/trash.h` |
 | Helikiibid ja kohalik helitöötlus | `src/board.cpp`, `src/audio_io.h`, `src/audio_rate.h`, `src/voice_dsp.cpp`, `tools/esp_sr.py` |
 | Live ja selle tööriistad | `src/live.cpp`, `src/greeting.cpp`, `src/greeting.h`, `assets/hello*.pcm`, `src/live_input.h`, `src/playback.h`, `src/delete_confirmation.h`, `assets/session.json` |
-| Pildiloome ja fotode kirjeldamine | `src/image_generation.cpp`, `src/vision.cpp`, `src/openai_http.cpp` |
+| Pildiloome ja fotode kirjeldamine | `src/image_generation.cpp`, `src/photo_prompts.h`, `src/vision.cpp`, `src/openai_http.cpp` |
 | OpenAI võtme haldus | `web/key.js`, `src/key_transport.cpp`, `src/key_settings.cpp`, `src/openai_http.cpp` |
 | HTTP ja allkirjastatud uuendused | `src/portal.cpp`, `src/ota.cpp`, `tools/update.py` |
 | Brauser | `web/index.html`, `web/style.css`, `web/frame.js`, `web/gallery.js`, `web/editor.js`, `web/settings.js`, `web/settings.css`, `web/wifi.js`, `web/wifi.html`, `web/setup.html`, `web/seal.js` |
 
 Pika toimingu lisamisel määra uus `Action`, valideeri sisend HTTP-päringu või nupu juures ning käivita töö põhitsüklis. Edu ja tõrke korral lõpeta töö funktsiooniga `finish`. Korraga tohib töötada üks ekraani, heli või salvestust muutev käsk. Kataloogi muutmisel suurenda versiooni, et brauser andmed uuesti loeks. Veebifailid ühendab ja tihendab ehitamise ajal `tools/bundle.py`.
 
-Kohalikud testid ei vaja raami ega API-võtit. Brauseritest eeldab Node.js 20 või uuemat ning Chromiumi. Paigalda sõltuvused käsuga `npm ci` ja vajadusel brauser käsuga `npx playwright install chromium`. Vajadusel määra brauseri tee keskkonnamuutujaga `CHROMIUM`.
+Kohalikud testid ei vaja raami ega API-võtit. Pildisoovi test kasutab ArduinoJsoni päiseid, mille paigaldab esimene `pio run`. Brauseritest eeldab Node.js 20 või uuemat ning Chromiumi. Paigalda sõltuvused käsuga `npm ci` ja vajadusel brauser käsuga `npx playwright install chromium`. Vajadusel määra brauseri tee keskkonnamuutujaga `CHROMIUM`.
 
 ```sh
 g++ -std=c++17 -Wall -Wextra -pedantic -Itests/host -Isrc tests/dither.cpp src/dither.cpp -o /tmp/pp-dither && /tmp/pp-dither
@@ -152,6 +152,7 @@ g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/smart_crop.cpp -o /tmp/pp-cro
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/release.cpp -o /tmp/pp-release && /tmp/pp-release
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/audio.cpp -o /tmp/photopainter-audio
 /tmp/photopainter-audio
+g++ -std=c++14 -Wall -Wextra -pedantic -Isrc -I.pio/libdeps/photopainter/ArduinoJson/src tests/photo_prompts.cpp -o /tmp/pp-prompts && /tmp/pp-prompts
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/voice_hints.cpp -o /tmp/photopainter-voice-hints
 /tmp/photopainter-voice-hints
 g++ -std=c++14 -Wall -Wextra -pedantic -Itests/wifi -Isrc tests/roaming.cpp -o /tmp/photopainter-roaming

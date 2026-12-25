@@ -1,7 +1,7 @@
 #include "ai.h"
 #include "photo.h"
 #include "openai_http.h"
-#include <ArduinoJson.h>
+#include "photo_prompts.h"
 #include <mbedtls/base64.h>
 
 namespace {
@@ -55,11 +55,7 @@ esp_err_t onImage(esp_http_client_event_t *event) {
 size_t generate(const String &key, const String &prompt, uint8_t *jpeg, int &status, bool wide) {
     DynamicJsonDocument body(4096);
     body["model"] = "gpt-image-2.5-flare";
-    body["prompt"] = String(wide ? "Landscape 5:3" : "Portrait 3:5") +
-                     " for a six-color e-paper frame. Realistic photo unless requested otherwise. "
-                     "Keep the whole subject including head, feet and tail in frame, leave breathing room. "
-                     "Clear shapes, good contrast and vivid natural colors. No added text. Request: " +
-                     prompt;
+    body["prompt"] = photoPrompts::image(prompt, wide);
     body["size"] = wide ? "1600x960" : "960x1600";
     body["quality"] = "medium";
     body["output_format"] = "jpeg";
