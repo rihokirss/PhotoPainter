@@ -13,10 +13,10 @@ RTC_DATA_ATTR bool updateWake = false;
 
 void Frame::printStatus() {
     printSupply();
-    Serial.printf("ip=%s wifi=%d battery=%d usb=%d temp=%.1f RH=%.1f SD=%d heap=%u PSRAM=%u time=%ld\n",
+    Serial.printf("ip=%s wifi=%d battery=%d usb=%d charge=%s temp=%.1f RH=%.1f SD=%d heap=%u PSRAM=%u time=%ld\n",
                   WiFi.localIP().toString().c_str(), WiFi.status(), readings.battery, readings.usb,
-                  readings.temperature, readings.humidity, gallery.hasCard(), ESP.getFreeHeap(),
-                  ESP.getFreePsram(), long(time(nullptr)));
+                  indicators::name(readings.charge), readings.temperature, readings.humidity,
+                  gallery.hasCard(), ESP.getFreeHeap(), ESP.getFreePsram(), long(time(nullptr)));
 }
 
 void Frame::serialControl() {
@@ -96,6 +96,7 @@ void Frame::updateStatus() {
     status["sd"] = gallery.hasCard();
     status["battery"] = readings.battery;
     status["usb"] = readings.usb;
+    status["charge"] = indicators::name(readings.charge);
     status["temperature"] = readings.temperature;
     status["humidity"] = readings.humidity;
     status["rssi"] = WiFi.RSSI();
@@ -152,19 +153,31 @@ void Frame::updateStatus() {
     publishStatus(json);
 }
 
-void Frame::setState(const char *message, bool error) {
+void Frame::idleLights() {
+    const auto mode = indicators::idle(readings.charge, readings.battery, quietLights, blinkingError,
+                                       millis() - errorSince);
+    blinkingError = mode == indicators::Mode::Error;
+    setLights(mode);
+}
+
+void Frame::setState(const char *message, indicators::Mode mode) {
+    using indicators::Mode;
     state = message;
-    failed = error;
+    failed = blinkingError = mode == Mode::Error;
     if (failed) errorSince = millis();
-    digitalWrite(redPin, failed ? LOW : HIGH);
+    if (failed || !busy)
+        idleLights();
+    else
+        setLights(quietLights && mode == Mode::Work ? Mode::Off : mode);
     Serial.println(message);
     updateStatus();
 }
 
 void Frame::finish(const char *error) {
     lastActivity = millis();
+    readPower(readings);
     busy = false;
-    setState(error ? error : "Valmis", error != nullptr);
+    setState(error ? error : "Valmis", error ? indicators::Mode::Error : indicators::Mode::Off);
 }
 
 void Frame::setup() {
@@ -178,6 +191,7 @@ void Frame::setup() {
     localName = prefs.getString("localName", "raam");
     if (!validLocalName(localName.c_str())) localName = "raam";
     readings = measure();
+    idleLights();
     lastSeconds = prefs.getUInt("duration", 0);
     autoDescribe = prefs.getBool("autoDescribe", false);
     gallery.begin(prefs);
@@ -193,7 +207,7 @@ void Frame::setup() {
     const bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
     const auto now = uint32_t(time(nullptr));
     const auto interval = intervalMinutes();
-    if (timer && panelDue) {
+    if ((timer || !strcmp(boardWakeReason(), "USB")) && panelDue) {
         if (interval) {
             const uint32_t left = panelDue > now ? panelDue - now : 0;
             scheduleStart -= (interval * 60 - std::min(interval * 60, left)) * 1000;
@@ -208,18 +222,20 @@ void Frame::setup() {
         const auto error = panelDelay() == 0 ? runScheduled() : nullptr;
         if (error) {
             state = error;
-            failed = true;
+            failed = blinkingError = true;
+            errorSince = millis();
         } else {
             readings = measure();
-            if (!readings.usb && digitalRead(keyPin) &&
+            if (readings.onBattery() && digitalRead(keyPin) &&
                 !(clockReady() && !release::untilCheck(time(nullptr), lastCheck) &&
                   release::powered(false, readings.battery)))
                 sleepNow();
         }
     }
+    idleLights();
     connectWifi();
     printStatus();
-    if (!startPortal(gallery)) setState("Veebiserveri viga", true);
+    if (!startPortal(gallery)) setState("Veebiserveri viga", indicators::Mode::Error);
     lastActivity = millis();
     updateStatus();
     const auto cause = esp_sleep_get_wakeup_cause();
@@ -260,6 +276,7 @@ uint32_t Frame::panelDelay() {
 
 const char *Frame::runScheduled() {
     scheduleStart = millis();
+    if (!quietLights) setLights(indicators::Mode::Work);
     if (gallery.climate().valid) {
         readings = measure();
         if (!isfinite(readings.temperature) || !isfinite(readings.humidity) || !clockReady())
@@ -289,8 +306,7 @@ const char *Frame::runScheduled() {
 }
 
 void Frame::sleepNow() {
-    digitalWrite(greenPin, HIGH);
-    digitalWrite(redPin, HIGH);
+    setLights(indicators::Mode::Off);
     enableButtonWake();
     const uint32_t now = time(nullptr);
     const auto wait = panelDelay();
@@ -306,6 +322,12 @@ void Frame::sleepNow() {
             delayMs = checkMs;
             updateWake = true;
         }
+    }
+    // A cable inserted just before clearing stale PMIC events must still wake Wi-Fi.
+    readPower(readings);
+    if (readings.usb) {
+        delayMs = 1000;
+        updateWake = true;
     }
     if (delayMs) esp_sleep_enable_timer_wakeup(uint64_t(delayMs) * 1000);
     esp_deep_sleep_start();
@@ -370,9 +392,9 @@ void Frame::loop() {
         return;
     }
     serialControl();
-    static uint32_t lastSensors, lastReconnect;
+    static uint32_t lastSensors, lastPower, lastReconnect;
     const auto now = millis();
-    if (failed && quietLights && now - errorSince >= 3000 && !digitalRead(redPin)) digitalWrite(redPin, HIGH);
+    if (!busy && blinkingError) idleLights();
     static uint32_t mdnsAttempt;
     if (WiFi.isConnected() != online ||
         (online && advertisedIP != uint32_t(WiFi.localIP()) && now - mdnsAttempt >= 10000)) {
@@ -400,9 +422,18 @@ void Frame::loop() {
     }
     if (galleryChanged.exchange(false)) updateStatus();
     if (now - lastSensors > 10000) {
-        lastSensors = now;
+        lastSensors = lastPower = now;
         readings = measure();
+        if (!busy) idleLights();
         updateStatus();
+    } else if (!busy && now - lastPower >= 1000) {
+        lastPower = now;
+        const auto old = readings;
+        readPower(readings);
+        if (old.charge != readings.charge || old.usb != readings.usb || old.battery != readings.battery) {
+            idleLights();
+            updateStatus();
+        }
     }
     Job job;
     if (takeJob(job)) {
@@ -424,7 +455,7 @@ void Frame::loop() {
         digitalRead(bootPin) && !busy.load()) {
         lastScheduleCheck = check;
         if (panelDelay() == 0 && !busy.exchange(true)) {
-            setState("Ekraan uueneb");
+            setState("Ekraan uueneb", indicators::Mode::Work);
             finish(runScheduled());
         }
     }
@@ -438,10 +469,10 @@ void Frame::loop() {
         !busy.exchange(true)) {
         checkRelease();
     }
-    if (!readings.usb && digitalRead(keyPin) && millis() - lastActivity.load() > 120000 &&
+    if (readings.onBattery() && digitalRead(keyPin) && millis() - lastActivity.load() > 120000 &&
         !busy.exchange(true)) {
         readings = measure();
-        if (!readings.usb) {
+        if (readings.onBattery()) {
             WiFi.mode(WIFI_OFF);
             sleepNow();
         }

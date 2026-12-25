@@ -14,6 +14,7 @@ constexpr uint32_t joinBudget = 35000;
 // enabling an open radio and is never restarted while that radio is on.
 void Frame::setupWifi() {
     if (!stopPortal()) return finish("Veebiserverit ei saanud peatada");
+    setLights(indicators::Mode::Setup);
     leaveNetwork();
     publishNetworks("{}");
     setupState("scanning", false);
@@ -32,13 +33,12 @@ void Frame::setupWifi() {
     if (running) {
         dns.setTTL(0);
         dns.start(53, "*", WiFi.softAPIP());
-        digitalWrite(greenPin, LOW);
         setupState("idle", true);
     }
     while (running && millis() - started < lifetime) {
         dns.processNextRequest();
         const uint32_t now = millis();
-        digitalWrite(greenPin, (now / (waiting ? 150 : 600)) % 2);
+        setLights(waiting ? indicators::Mode::Confirm : indicators::Mode::Setup);
         if (!digitalRead(bootPin)) {
             delay(35);
             if (!digitalRead(bootPin)) break;
@@ -77,6 +77,7 @@ void Frame::setupWifi() {
             } else if (released) {
                 delay(35);
                 if (digitalRead(keyPin)) continue;
+                setLights(indicators::Mode::Setup);
                 setupState("joining", false);
                 dns.stop();
                 connected = tryNetwork(pending, true);
@@ -105,7 +106,7 @@ void Frame::setupWifi() {
     while (takeJob(leftover))
         freeJobPayload(leftover);
     publishNetworks("{}");
-    digitalWrite(greenPin, HIGH);
+    setLights(indicators::Mode::Off);
     if (!connected) {
         triedNetworks = 0;
         chooseNetwork();

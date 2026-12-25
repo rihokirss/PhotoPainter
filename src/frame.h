@@ -25,6 +25,7 @@ class Frame {
     void changeKey(Job job);
     String state = "Valmis";
     bool failed = false, quietLights = false;
+    bool blinkingError = false;
     uint32_t errorSince = 0;
     uint32_t lastSeconds = 0;
     uint32_t startedLive = 0;
@@ -71,7 +72,8 @@ class Frame {
     void serialControl();
     bool clockReady();
     void updateStatus();
-    void setState(const char *message, bool error = false);
+    void idleLights();
+    void setState(const char *message, indicators::Mode mode = indicators::Mode::Off);
     void finish(const char *error = nullptr);
     const char *describeMissing(uint32_t id, bool cropOnly = false);
     void showJob(Job job);

@@ -408,7 +408,7 @@ void streamAudio(Session &s, uint32_t start, const VoiceUpdate &update) {
         const bool open = prepareLiveInput(mic, count, packetSize, mode, quiet);
         if (open != transmitting) {
             transmitting = open;
-            digitalWrite(greenPin, open ? LOW : HIGH);
+            setLights(open ? indicators::Mode::Green : indicators::Mode::Off);
         }
         if (open && audible) duplexSamples += std::min(count, play);
         // Keep the quiet-room meter and on-screen transcript independent
@@ -445,7 +445,7 @@ void streamAudio(Session &s, uint32_t start, const VoiceUpdate &update) {
         }
     }
     if (listening) finishMicMeter();
-    digitalWrite(greenPin, HIGH);
+    setLights(indicators::Mode::Off);
     const bool requested = s.accepted && !cancelled && !s.failure;
     s.stop = true;
     update("Lõpetan vestlust");

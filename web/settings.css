@@ -405,6 +405,15 @@
   display: block;
   margin-top: 10px;
 }
+#chargeStatus {
+  display: block;
+  margin: 8px 0 12px;
+}
+#lightGuide summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
 #devicePrefs .lamp {
   display: block;
   margin: 8px 0;

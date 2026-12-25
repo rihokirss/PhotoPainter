@@ -7,7 +7,7 @@ Püstine 480 × 800 või rõhtne 800 × 480 fotoraam Waveshare ESP32-S3-PhotoPai
 - Vajuta korraks **KEY**. Raam mängib ühenduse loomise ajal ühe kolmest eestikeelsest tervitusest. Sama tervitus ei kordu kaks korda järjest ühe käivituse jooksul. Räägi pärast piiksu või rohelise tule süttimist. Kui Live tuvastab kõne juba tervituse ajal, katkeb tervitus ja piiks jääb ära. Vastusele saad vahele rääkida. Ütle näiteks „Tee foto lumisel oksal istuvast leevikesest“. Uus vajutus lõpetab vestluse. Juba alanud pilditellimust see ei tühista.
 - Vajuta ärkvel ja vabal raamil **KEY kaks korda kiiresti**, et kontrollida GitHubi uuendusi. See teeb sama mis **Raami seaded → Seade → Püsivara → Kontrolli kohe**. Uuema allkirjastatud versiooni korral raam uuendab ennast ja taaskäivitub. Topeltvajutus ei ava Live’i. Ühe vajutuse järel ootab raam teist vajutust 320 ms. Magav raam ärata esmalt PWR-i või KEY-ga ja oota Wi-Fi ühendust.
 - Kohaliku **mikrofonitesti** jaoks hoia ärkvel raamil KEY vähemalt kaks sekundit all ja vabasta. Räägi tavahäälega kahe piiksu vahel umbes kuus sekundit. Veebis näed jaotises **Raami seaded → Seade** mõlema mikrofoni ja töödeldud heli taset dBFS-ides ning viimati kasutatud helitöötlust. Nullile lähem väärtus tähendab valjemat heli. Test ei käivita Live’i ega salvesta kõnet. Kahe kanali ja väljundi koondnäidud on pärast testi või kuulamisvooru saadaval aadressil `/api/status` väljal `mic`. `p10` ja `p90` on 20 ms helilõikude ruutkeskmiste tasemete 10. ja 90. protsentiil. `clip` loendab täisskaalani jõudnud sisendnäite.
-- **Raami seaded → Seade → Märgutuled** juhib USB-C pesa juures olevaid kahte tuld. Tavarežiimis vilgub pildi loomisel ja käsitsi uuenduste kontrollimisel roheline ja vea korral jääb punane põlema järgmise toiminguni. Vaikses režiimis jääb mõlemal juhul vilkumine ära ning punane kustub kolme sekundi pärast. Mõlemas režiimis põleb roheline mikrofoni kasutamise ajal. Wi-Fi seadistamisel vilgub roheline aeglaselt ja KEY kinnituse ootamisel kiiresti. **Testi tulesid** süütab esmalt rohelise ja siis punase kaheks sekundiks. Test ei ava mikrofoni ega Live’i.
+- **Raami seaded → Seade → Märgutuled** näitab laadimisolekut. Seal saab valida vaikse režiimi ja [vaadata kahe tagumise tule tähendusi](#märgutuled).
 - Tervitused on püsivaras OpenAI Live’i `marin`-häälega salvestatud heliklipid. Nende mängimine ei vaja eraldi API-päringut. Piiks kostab siis, kui tervitus on lõppenud ja Live on valmis. Vastused ja pildisoovi kinnituse loob Live vestluse käigus. Kui ühendus katkeb, näeb veateadet veebilehel. Kõlar vajab eraldi ühendust trükkplaadiga.
 - **Raami seaded → Ekraan** avaneb eelvaate alt või päise liugurite nupust. Püst- või rõhtasend salvestub kohe. AI loob nii hääl- kui ka tekstisoovi järgi vastavalt 960 × 1600 või 1600 × 960 JPEG-foto. Üleslaadimise kärpimisala järgib sama kuvasuhet. Teise asendi jaoks valib raam automaatselt kadreeringu. Seadete pisipildid näitavad mõlema asendi lõiget. Foto täidab ekraani servast servani. Kärbe jääb fookuspunkti ümber, nii et osa põhiobjektist võib kaadrist välja jääda. Algne foto jääb alles. Kui raam on tagurpidi, kasuta eraldi 180° pööramist.
 - **Raami seaded → Ekraan → Pildi vahetus** on algul väljas. Vali 3 minutit kuni 24 tundi. Aeg algab valmis foto kuvamisest, värskendus lisab umbes 30 sekundit. Raam käib galerii järjest läbi ja alustab otsast. **Ainult lemmikud** näitab automaatselt vaid südamega fotosid. Galerii filter ja BOOT-i käsitsi sirvimine jäävad sellest sõltumatuks.
@@ -34,7 +34,23 @@ Püstine 480 × 800 või rõhtne 800 × 480 fotoraam Waveshare ESP32-S3-PhotoPai
 - Jaotises **Raami seaded → Seade** saad lülitada sisse või välja valiku **Kirjelda uusi fotosid automaatselt**. Kirjelduseta foto andmetes saad analüüsi ka ühekaupa käivitada. Samas jaotises näed viimase vestluse helipuhvri tühjenemisi ja suurimat saatmisjärjekorda. Need kaks näitu lähtestatakse taaskäivitusel.
 - Ühenduse loomisel valib raam sama võrgunimega pääsupunktidest tugevaima. Jõudeolekus kontrollib raam järsku signaalilangust kord sekundis ja tavapärast nõrka levi viiesekundilise sammuga. Kolm järjestikust näitu −68 dBm või nõrgemad käivitavad otsingu. Raam vahetab pääsupunkti vähemalt 6 dB võidu korral. Otsingute vahe on vähemalt 30 sekundit. Wi-Fi seadetes näed pääsupunkti BSSID lõppu ja kanalit.
 - KEY või PWR abil ärgates valib raam kõige tugevama signaaliga sobiva pääsupunkti. Kui ärkvel raami signaal langeb alla −75 dBm või nõrgeneb korraga vähemalt 12 dB, otsib raam paremat pääsupunkti ka enne tavapärase 30 sekundi möödumist. Samuti kontrollib raam võrku pärast Live’i ühenduse tõrget. Uus pääsupunkt peab olema vähemalt 6 dB tugevam. Tasulist vestlust automaatselt ei korrata. Raam kasutab värsket otsingutulemust või ootab poolelioleva otsingu lõppu. Uus otsing ja pääsupunkti vahetus võivad lisada mõne sekundi. Kontrolli ajal saad vestluse alustamise KEY-ga tühistada. Käimasoleva vestluse ajal raam pääsupunkte ei otsi.
-- Akutoitel läheb raam kahe minuti tegevusetuse järel sügavasse unne. KEY äratab raami. Sellel plaadil äratab ka lühike PWR-vajutus. Oota Wi-Fi ühenduse taastumist ja vajuta vestluseks uuesti KEY. USB-toitel püsib veebiliides aktiivne.
+- Akutoitel läheb raam kahe minuti tegevusetuse järel sügavasse unne. Raami äratab KEY, sellel plaadil ka lühike PWR-vajutus või USB-toite ühendamine. Oota Wi-Fi ühenduse taastumist ja vajuta vestluseks uuesti KEY. USB-toitel püsib veebiliides aktiivne.
+
+## Märgutuled
+
+| Tagumine tuli | Tähendus tavarežiimis |
+| --- | --- |
+| Punane põleb pidevalt | Aku laeb. Laadimine võib jätkuda ka 100% näidu juures. |
+| Roheline sähvatab iga 3 sekundi järel | Aku on USB-toitel täis. |
+| Punane sähvatab iga 3 sekundi järel | Raam töötab akul ja laetust on kuni 15%. |
+| Punane vilgub kiiresti | Tõrge. Tuli vilgub kuni 10 sekundit. Vaata teadet veebis. |
+| Roheline põleb pidevalt | Live edastab mikrofonist heli või käib kohalik mikrofonitest. |
+| Roheline vilgub ühtlaselt | Käib pilditöötlus, ekraani värskendamine, uuenduse kontroll või paigaldus. |
+| Roheline vilgub Wi-Fi seadistamisel | Aeglaselt seadistuse ajal, kiiresti KEY kinnitust oodates. |
+
+Toimingute järel taastub aku märguanne. Tavalisel akutoitel ja sügavas unes on mõlemad tuled kustunud. Kui USB-toitel kumbki tuli ei põle, vaata seadetest, kas laadimine on peatunud, aku puudub või olek on teadmata.
+
+**Vaikne** peidab aku ja töö märguanded. Vea korral vilgub punane kuni 3 sekundit. Mikrofon ja Wi-Fi seadistus on endiselt nähtavad. **Testi tulesid** süütab mõlemas režiimis esmalt rohelise ja siis punase, kumbagi 2 sekundiks. Mikrofon jääb testi ajal suletuks.
 
 ## Uues kohas ühendamine
 
@@ -149,6 +165,7 @@ Kohalikud testid ei vaja raami ega API-võtit. Pildisoovi test kasutab ArduinoJs
 ```sh
 g++ -std=c++17 -Wall -Wextra -pedantic -Itests/host -Isrc tests/dither.cpp src/dither.cpp -o /tmp/pp-dither && /tmp/pp-dither
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/smart_crop.cpp -o /tmp/pp-crop && /tmp/pp-crop
+g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/indicators.cpp -o /tmp/pp-indicators && /tmp/pp-indicators
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/release.cpp -o /tmp/pp-release && /tmp/pp-release
 g++ -std=c++14 -Wall -Wextra -pedantic -Isrc tests/audio.cpp -o /tmp/photopainter-audio
 /tmp/photopainter-audio

@@ -5,21 +5,6 @@
 #include "vision.h"
 #include "trash.h"
 
-namespace {
-TimerHandle_t startBlink(bool quiet) {
-    if (quiet) return nullptr;
-    auto timer = xTimerCreate("green", pdMS_TO_TICKS(380), pdTRUE, nullptr,
-                              [](TimerHandle_t) { digitalWrite(greenPin, !digitalRead(greenPin)); });
-    if (timer) xTimerStart(timer, portMAX_DELAY);
-    return timer;
-}
-
-void stopBlink(TimerHandle_t timer) {
-    if (timer) xTimerDelete(timer, portMAX_DELAY);
-    digitalWrite(greenPin, HIGH);
-}
-} // namespace
-
 const char *Frame::describeMissing(uint32_t id, bool cropOnly) {
     if (!gallery.exists(id)) return "Fotot ei leitud";
     auto old = gallery.details(id);
@@ -29,7 +14,7 @@ const char *Frame::describeMissing(uint32_t id, bool cropOnly) {
     const uint8_t *jpeg;
     size_t size;
     if (!gallery.read(id, jpeg, size)) return "Fotot ei saanud lugeda";
-    setState(cropOnly ? "Valin foto kadreeringut" : "Kirjeldan fotot");
+    setState(cropOnly ? "Valin foto kadreeringut" : "Kirjeldan fotot", indicators::Mode::Work);
     WiFi.setSleep(false);
     PhotoDetails details;
     const auto error = describePhoto(apiKey, jpeg, size, details);
@@ -54,22 +39,13 @@ void Frame::showJob(Job job) {
         return finish();
     }
     if (job.action == Action::TestLights) {
-        setState("Märgutulede test · roheline");
-        digitalWrite(greenPin, LOW);
+        setState("Märgutulede test · roheline", indicators::Mode::Green);
         delay(2000);
-        digitalWrite(greenPin, HIGH);
-        setState("Märgutulede test · punane");
-        digitalWrite(redPin, LOW);
+        setState("Märgutulede test · punane", indicators::Mode::Red);
         delay(2000);
-        digitalWrite(redPin, HIGH);
         return finish();
     }
-    if (job.action == Action::CheckRelease) {
-        auto timer = startBlink(quietLights);
-        checkRelease();
-        stopBlink(timer);
-        return;
-    }
+    if (job.action == Action::CheckRelease) return checkRelease();
     if (job.action == Action::LocalName) {
         const String next(reinterpret_cast<const char *>(job.payload));
         freeJobPayload(job);
@@ -88,7 +64,7 @@ void Frame::showJob(Job job) {
         if (!trash::validTime(time(nullptr)) || job.id != gallery.selected() || !gallery.canReplace())
             return finish("Fotot ei saa praegu prügikasti tõsta");
         const auto previous = gallery.step(-1);
-        setState("Ekraan uueneb");
+        setState("Ekraan uueneb", indicators::Mode::Work);
         if (!previous || previous == job.id || !gallery.show(previous))
             return finish("Eelmist fotot ei saanud kuvada. Foto jäi alles.");
         scheduleStart = millis();
@@ -110,7 +86,7 @@ void Frame::showJob(Job job) {
     }
     const auto room = gallery.climate();
     if (job.action == Action::RefocusRoom) {
-        setState("Uuendan sisekliima pildiriba");
+        setState("Uuendan sisekliima pildiriba", indicators::Mode::Work);
         return finish(gallery.refocusRoom(job.id) ? nullptr : "Fookus salvestati, kuid pildiriba ei uuenenud");
     }
     if (job.action == Action::Slides) {
@@ -142,7 +118,7 @@ void Frame::showJob(Job job) {
         if (!isfinite(readings.temperature) || !isfinite(readings.humidity))
             return finish("Andurit ei saanud lugeda");
     }
-    setState("Ekraan uueneb");
+    setState("Ekraan uueneb", indicators::Mode::Work);
     bool ok;
     if (job.action == Action::Upload) {
         uint32_t storedId = 0;
@@ -254,11 +230,9 @@ void Frame::createImage(const String &prompt) {
         WiFi.setSleep(true);
         return finish("Päringut ei saanud alustada");
     }
-    setState("Loon pilti");
-    auto timer = startBlink(quietLights);
+    setState("Loon pilti", indicators::Mode::Work);
     int status = 0;
     size_t size = generate(apiKey, prompt, jpeg, status, gallery.isWide());
-    stopBlink(timer);
     WiFi.setSleep(true);
     if (!size) {
         free(jpeg);

@@ -22,6 +22,7 @@ void Frame::buttons() {
                 snprintf(result, sizeof(result), "Mikrofonid %d ja %d dBFS · väljund %d dBFS",
                          micReport.loud[0], micReport.loud[1], micReport.loud[2]);
                 lastActivity = millis();
+                readPower(readings);
                 busy = false;
                 setState(result);
             }

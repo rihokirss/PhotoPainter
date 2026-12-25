@@ -180,10 +180,22 @@ function display(s) {
   $('humidity').textContent = s.humidity == null ? '—' : Math.round(s.humidity) + ' %';
   $('roomTemp').textContent = $('temp').textContent;
   $('roomHumidity').textContent = $('humidity').textContent;
-  $('battery').textContent = s.battery >= 0 ? s.battery + '%' : 'USB';
-  $('level').setAttribute('width', (12 * Math.max(0, s.battery)) / 100);
-  $('power').textContent =
-    [s.usb ? 'USB' : '', s.battery >= 0 ? 'Aku ' + s.battery + ' %' : ''].filter(Boolean).join(' · ') || '—';
+  const percent = s.battery >= 0 ? s.battery + '%' : '';
+  const charging = s.charge === 'charging';
+  const powerState = {
+    charging: 'Aku laeb',
+    full: 'Aku täis',
+    idle: 'USB · aku ei lae',
+    noBattery: 'USB · akut ei tuvastatud',
+    battery: percent && s.battery <= 15 ? 'Aku hakkab tühjaks saama' : 'Akutoide',
+  }[s.charge] || (s.usb ? 'USB · laadimisolek teadmata' : 'Toide teadmata');
+  const power = percent ? powerState + ' · ' + percent : powerState;
+  $('battery').textContent = charging ? ('Laeb ' + percent).trim()
+    : s.charge === 'full' ? 'Täis' : percent || (s.usb ? 'USB' : '—');
+  $('powerSignal').title = power;
+  $('powerSignal').classList.toggle('charging', charging);
+  $('level').setAttribute('width', percent ? (12 * s.battery) / 100 : 0);
+  $('power').textContent = $('chargeStatus').textContent = power;
   $('wifi').textContent = s.rssi ? s.rssi + ' dBm' : 'Ühendatud';
   $('ap').textContent = s.ap ? '…' + s.ap + ' · kanal ' + s.channel : '—';
   $('storage').textContent = s.sd ? 'microSD' : 'Sisemälu';

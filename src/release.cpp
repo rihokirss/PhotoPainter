@@ -92,7 +92,7 @@ void Frame::checkRelease() {
     if (!clockReady() || !WiFi.isConnected()) return finish("Ootan Wi-Fi ühendust ja võrgukella");
     lastCheck = time(nullptr);
     prefs.putUInt("lastCheck", lastCheck);
-    setState("Kontrollin GitHubi väljalaset");
+    setState("Kontrollin GitHubi väljalaset", indicators::Mode::Work);
     char text[320]{};
     const auto n = fetch(String(base) + "latest/download/photopainter.manifest",
                          reinterpret_cast<uint8_t *>(text), sizeof(text) - 1);
@@ -105,7 +105,7 @@ void Frame::checkRelease() {
              !verifyRelease(text, manifest.signature, manifest.digest, digest))
         error = "Väljalaske allkiri või vorming ei sobi";
     else if (manifest.code > release::current()) {
-        setState("Laadin alla allkirjastatud püsivara");
+        setState("Laadin alla allkirjastatud püsivara", indicators::Mode::Work);
         error = install(manifest, digest);
     }
     updateResult = error ? error : "Uusim versioon on kasutusel";

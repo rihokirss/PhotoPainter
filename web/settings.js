@@ -109,13 +109,10 @@ $('testLights').onclick = () => post('/api/test-lights');
 function displayDevice(s) {
   $('lightMode').value = s.quietLights ? '1' : '0';
   $('redHint').textContent = s.quietLights
-    ? 'Punane põleb vea korral 3 sekundit.'
-    : 'Punane põleb vea korral järgmise toiminguni.';
-  $('blinkHint').textContent =
-    (s.quietLights
-      ? 'Pildi loomisel ja käsitsi uuenduste kontrollimisel tuli ei vilgu.'
-      : 'Pildi loomisel ja käsitsi uuenduste kontrollimisel roheline vilgub.') +
-    ' Wi-Fi seadistamisel vilgub roheline aeglaselt, KEY kinnituse ootamisel kiiresti.';
+    ? 'Punane vilgub vea korral kiiresti 3 sekundit. Aku ja töö märguanded on väljas.'
+    : 'Püsiv punane näitab laadimist. Sähvatus iga 3 s järel tähendab, et akut on kuni 15%. Vea korral vilgub punane kiiresti 10 sekundit.';
+  $('greenHint').textContent = 'Püsiv roheline näitab aktiivset mikrofoni.' +
+    (s.quietLights ? '' : ' Sähvatus iga 3 s järel tähendab täis akut USB-toitel. Ühtlane vilkumine näitab pildi töötlemist või uuendust.');
   $('lightResult').textContent =
     s.busy && s.state.startsWith('Märgutulede test')
       ? s.state

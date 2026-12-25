@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "indicators.h"
 
 constexpr int keyPin = 4;
 constexpr int bootPin = 0;
@@ -10,12 +11,16 @@ struct Readings {
     float temperature = NAN;
     float humidity = NAN;
     int battery = -1;
-    bool usb = true;
+    bool usb = false;
+    indicators::Charge charge = indicators::Charge::Unknown;
+    bool onBattery() const { return charge == indicators::Charge::Battery; }
 };
 
 void boardBegin();
 const char *boardWakeReason();
 void enableButtonWake();
+void setLights(indicators::Mode mode);
+void readPower(Readings &r);
 bool panelSupplyReady();
 void printSupply();
 Readings measure();

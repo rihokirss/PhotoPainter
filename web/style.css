@@ -176,6 +176,7 @@ header nav {
 }
 .signals {
   gap: 7px;
+  white-space: nowrap;
   color: #565567;
   border-left: 1px solid var(--line);
   padding-left: 19px;
@@ -1215,6 +1216,9 @@ button.tile:hover {
   }
   header nav {
     gap: 8px;
+  }
+  .signals.charging svg {
+    display: none;
   }
   h1 {
     font-size: 22px;

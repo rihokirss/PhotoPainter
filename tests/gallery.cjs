@@ -24,6 +24,9 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     }));
     const trash = [];
     const status = {
+      battery: 78,
+      charge: 'charging',
+      usb: true,
       localName: 'raam',
       mdns: true,
       firmware: 'PhotoPainter-S3/v1.0.0',
@@ -674,6 +677,30 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
       }
     }
     await p.click('[aria-controls=devicePrefs]');
+    await p.setViewportSize({ width: 320, height: 800 });
+    await p.click('#lightGuide summary');
+    assert.match(await p.innerText('#greenHint'), /täis akut/);
+    assert.match(await p.innerText('#redHint'), /laadimist/);
+    for (const [charge, usb, battery, badge, detail] of [
+      ['charging', true, 100, 'Laeb 100%', 'Aku laeb · 100%'],
+      ['full', true, 100, 'Täis', 'Aku täis · 100%'],
+      ['idle', true, 96, '96%', 'USB · aku ei lae · 96%'],
+      ['noBattery', true, -1, 'USB', 'USB · akut ei tuvastatud'],
+      ['unknown', true, -1, 'USB', 'USB · laadimisolek teadmata'],
+      ['unknown', false, -1, '—', 'Toide teadmata'],
+      ['battery', false, 15, '15%', 'Aku hakkab tühjaks saama · 15%'],
+      ['battery', false, 16, '16%', 'Akutoide · 16%'],
+    ]) {
+      Object.assign(status, { charge, usb, battery });
+      await p.evaluate(() => refresh());
+      assert.equal(await p.textContent('#battery'), badge);
+      assert(await p.locator('#battery').evaluate((el) => el.offsetHeight < 24));
+      assert.equal(await p.textContent('#chargeStatus'), detail);
+      assert.equal(await p.textContent('#power'), detail);
+      assert(await p.locator('header .shell, .prefsBody').evaluateAll((els) =>
+        els.every((d) => d.scrollWidth <= d.clientWidth)));
+    }
+    await p.setViewportSize({ width: 1100, height: 800 });
     assert.equal(await p.inputValue('#lightMode'), '0');
     await p.selectOption('#lightMode', '1');
     await p.waitForFunction(() => !pending && latest.quietLights);

@@ -9,6 +9,25 @@
 namespace {
 constexpr int amplifier = 7;
 int initialAudio = -1, initialPanel = -1;
+bool axp2101 = false;
+
+// Only this driver owns the two active-low LEDs. The timer never touches I2C.
+// Changing modes synchronously prevents a stale blink from masking the microphone.
+portMUX_TYPE lampLock = portMUX_INITIALIZER_UNLOCKED;
+indicators::Mode lampMode = indicators::Mode::Off;
+indicators::Color lampColor = indicators::Color::Off;
+uint32_t lampStart = 0;
+TimerHandle_t lampTimer = nullptr;
+
+void drawLights(uint32_t now) {
+    const auto next = indicators::color(lampMode, now - lampStart);
+    if (next == lampColor) return;
+    if (lampColor == indicators::Color::Green) digitalWrite(greenPin, HIGH);
+    if (lampColor == indicators::Color::Red) digitalWrite(redPin, HIGH);
+    if (next == indicators::Color::Green) digitalWrite(greenPin, LOW);
+    if (next == indicators::Color::Red) digitalWrite(redPin, LOW);
+    lampColor = next;
+}
 
 int readReg(uint8_t addr, uint8_t reg) {
     Wire.beginTransmission(addr);
@@ -40,7 +59,7 @@ bool configureRail(uint8_t reg, int &initial) {
 // PWR is wired to the PMIC. R62 routes its active-low IRQ to GPIO21.
 // Only change IRQ notification masks, never long-press or power-rail settings.
 constexpr gpio_num_t powerIrqPin = GPIO_NUM_21;
-constexpr uint8_t shortPress = 1u << 3;
+using indicators::wakeMask;
 constexpr uint8_t irqEnable = 0x40, keyStatus = 0x49;
 RTC_DATA_ATTR uint8_t savedIrqs[3];
 RTC_DATA_ATTR bool restoreIrqs = false;
@@ -54,7 +73,7 @@ void restorePowerIrqs() {
     restoreIrqs = !ok;
 }
 
-bool armPowerKey() {
+bool armPowerWake() {
     if (readReg(0x34, 3) != 0x4a || !esp_sleep_is_valid_wakeup_gpio(powerIrqPin)) return false;
     restorePowerIrqs();
     if (restoreIrqs) return false;
@@ -65,12 +84,12 @@ bool armPowerKey() {
     }
     restoreIrqs = true;
     // Keep unrelated events (e.g. changes in charge level) from waking Wi-Fi.
-    constexpr uint8_t masks[] = {0, shortPress, 0};
+    constexpr uint8_t masks[] = {0, wakeMask, 0};
     for (unsigned i = 0; i < sizeof(masks); ++i) {
         if (!writeReg(0x34, irqEnable + i, masks[i]) || readReg(0x34, irqEnable + i) != masks[i])
             return false;
     }
-    if (!writeReg(0x34, keyStatus, shortPress)) return false; // W1C a previous tap.
+    if (!writeReg(0x34, keyStatus, wakeMask)) return false; // W1C stale PWR and VBUS events.
     delay(5);
     if (digitalRead(powerIrqPin) == LOW) return false; // Avoid an immediate wake loop.
     return esp_sleep_enable_ext1_wakeup(1ULL << powerIrqPin, ESP_EXT1_WAKEUP_ANY_LOW) == ESP_OK;
@@ -86,6 +105,18 @@ bool checkWord(const uint8_t *word) {
     return crc == word[2];
 }
 } // namespace
+
+void setLights(indicators::Mode mode) {
+    using indicators::Mode;
+    if (!lampTimer && mode != Mode::Green && mode != Mode::Red) mode = Mode::Off;
+    portENTER_CRITICAL(&lampLock);
+    if (lampMode != mode) {
+        lampMode = mode;
+        lampStart = millis();
+        drawLights(lampStart);
+    }
+    portEXIT_CRITICAL(&lampLock);
+}
 
 bool panelSupplyReady() {
     return configureRail(0x95, initialPanel);
@@ -103,7 +134,7 @@ const char *boardWakeReason() {
 void enableButtonWake() {
     // KEY remains independent even if the PMIC or its interrupt line fails.
     esp_sleep_enable_ext0_wakeup(GPIO_NUM_4, LOW);
-    if (!armPowerKey()) {
+    if (!armPowerWake()) {
         restorePowerIrqs();
         Serial.println("Sleep: KEY only");
     }
@@ -125,6 +156,12 @@ void boardBegin() {
         pinMode(pin, OUTPUT);
         digitalWrite(pin, pin == amplifier ? LOW : HIGH);
     }
+    lampTimer = xTimerCreate("lamps", pdMS_TO_TICKS(50), pdTRUE, nullptr, [](TimerHandle_t) {
+        portENTER_CRITICAL(&lampLock);
+        drawLights(millis());
+        portEXIT_CRITICAL(&lampLock);
+    });
+    if (lampTimer && xTimerStart(lampTimer, portMAX_DELAY) != pdPASS) lampTimer = nullptr;
     Wire.begin(47, 48, 400000);
     Serial.printf("RAM %u, flash %u, I2C:", ESP.getPsramSize(), ESP.getFlashChipSize());
     for (uint8_t addr = 8; addr < 120; addr++) {
@@ -132,13 +169,12 @@ void boardBegin() {
         if (!Wire.endTransmission()) Serial.printf(" %02x", addr);
     }
     Serial.printf(" PMIC=%02x LDO=%02x\n", readReg(0x34, 3), readReg(0x34, 0x90));
-    if (readReg(0x34, 3) == 0x4a) {
+    axp2101 = readReg(0x34, 3) == 0x4a;
+    if (axp2101) {
         if (cause == ESP_SLEEP_WAKEUP_EXT1) {
             const int irq = readReg(0x34, keyStatus);
-            if (irq >= 0 && (irq & shortPress)) {
-                wakeReason = "PWR";
-                writeReg(0x34, keyStatus, shortPress);
-            }
+            wakeReason = indicators::wakeName(irq);
+            if (irq >= 0 && (irq & wakeMask)) writeReg(0x34, keyStatus, irq & wakeMask);
         }
         restorePowerIrqs();
         configureRail(0x94, initialAudio);
@@ -150,13 +186,20 @@ void boardBegin() {
     }
 }
 
+void readPower(Readings &r) {
+    if (!axp2101) axp2101 = readReg(0x34, 3) == 0x4a;
+    const int power = axp2101 ? readReg(0x34, 0x00) : -1;
+    const bool present = power >= 0 && (power & 0x08);
+    r.usb = power >= 0 && (power & 0x20);
+    const int charger = present && r.usb ? readReg(0x34, 0x01) : -1;
+    r.charge = indicators::decode(power, charger);
+    const int percent = present ? readReg(0x34, 0xa4) : -1;
+    r.battery = percent >= 0 && percent <= 100 ? percent : -1;
+}
+
 Readings measure() {
     Readings r;
-    int power = readReg(0x34, 0);
-    if (power >= 0) {
-        r.usb = power & 32;
-        if (power & 8) r.battery = readReg(0x34, 0xa4);
-    }
+    readPower(r);
     if (!writeReg(0x70, 0x35, 0x17)) return r;
     delay(2);
     if (writeReg(0x70, 0x78, 0x66)) {
@@ -542,13 +585,13 @@ bool testMicrophones() {
     playCue();
     for (int i = 0; i < 14; ++i)
         recordMono(block);
-    digitalWrite(greenPin, LOW);
+    setLights(indicators::Mode::Green);
     resetMicStats();
     startMicMeter();
     for (int i = 0; i < 300; ++i)
         if (!recordMono(block)) break;
     finishMicMeter();
-    digitalWrite(greenPin, HIGH);
+    setLights(indicators::Mode::Off);
     playCue();
     delay(180);
     audioEnd();
