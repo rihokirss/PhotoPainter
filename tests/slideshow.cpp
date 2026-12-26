@@ -20,6 +20,14 @@ static time_t stamp(int month, int date, int hour, int minute = 0, int second = 
 int main() {
     setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4", 1);
     tzset();
+    for (int level = 0; level <= 100; ++level) {
+        assert(powerSaver(false, false, level) == (level < 10));
+        assert(powerSaver(true, false, level) == (level < 10));
+        assert(!powerSaver(true, true, level));
+    }
+    assert(!powerSaver(false, false, -1));
+    assert(powerSaver(true, false, -1) && powerSaver(true, false, 255));
+    assert(!powerSaver(true, true, -1));
     assert(!Plan::decode(0).enabled());
     assert(Plan::decode(15).minutes == 15); // Existing interval, no new features enabled.
     for (unsigned flags = 0; flags < 8; ++flags) {

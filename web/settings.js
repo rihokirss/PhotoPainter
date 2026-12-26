@@ -53,21 +53,23 @@ function displaySettings(s) {
   const position = s.wide ? 'Rõhtne' : 'Püstine';
   const active = s.slideMinutes || s.dailyPhoto;
   const waiting = !s.timeReady && (s.dailyPhoto || s.quietHours);
-  const paused = s.slidesPaused || waiting;
+  const paused = s.slidesPaused || waiting || s.powerSaver;
+  const saverHint = 'Säästurežiim · automaatne värskendus on pausil. Jätkamiseks ühenda laadija.';
   $('formatLabel').textContent =
     position + ' · ' + (active ? (paused ? 'Pausil' : $('slides').selectedOptions[0].textContent) : 'Seaded');
   let hint = '';
-  if (active && s.climate) hint = 'Pildid vahetuvad taas, kui taastad foto.';
+  if (active && s.powerSaver) hint = saverHint;
+  else if (active && s.climate) hint = 'Pildid vahetuvad taas, kui taastad foto.';
   else if (active && waiting) hint = 'Ootan võrgukella.';
   else if (s.slidesPaused)
     hint = s.slideFavorites ? 'Märgi galeriis südamega veel mõni foto.' : 'Lisa galeriisse vähemalt kaks fotot.';
   else if (s.dailyPhoto) hint = 'Igal hommikul kell 8 üks lemmik. Kordused algavad pärast täisringi.';
-  else if (s.slideMinutes) hint = 'Pildid vahetuvad ka akutoitel. Värskendus kestab umbes 30 sekundit.';
+  else if (s.slideMinutes) hint = 'Akutoitel vahetuvad pildid alates 10% laetusest. Värskendus kestab umbes 30 sekundit.';
   else if (!$('surprise').hidden) hint = '„Üllata mind“ näitab raamil juhuslikku fotot galeriist.';
   $('slideHint').textContent = hint;
   $('roomMode').value = String(s.roomMode || 0);
-  $('roomHint').textContent =
-    s.roomMode === 1
+  $('roomHint').textContent = s.powerSaver && s.roomMode === 1 ? saverHint
+    : s.roomMode === 1
       ? s.quietHours
         ? 'Näidud uuenevad iga 10 minuti järel. Öörahu ajal jääb ekraan samaks.'
         : 'Näitude vaates vilgub kogu ekraan iga 10 minuti järel.'

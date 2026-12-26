@@ -139,6 +139,8 @@ Kahel esimesel mõõtmisel jõudis tervitus DAC-i elektrilisse võrdlussignaali 
 
 ### Pildivahetus ja lemmikud
 
+- Kui ekraan akutoitel automaatselt ei uuene, võrdle `/api/status` välju `powerSaver`, `battery` ja `usb`. Alates v1.2.4 peatab alla 10% näit akul nii intervalli, päeva pildi kui ka sisekliima automaatvärskenduse. Üks vigane mõõtmine ei tühista säästurežiimi. Kontrolli 9% juures ka enne langust seatud taimerit. Raam peab sel juhul uinuma ekraani värskendamata ja Wi-Fi-t käivitamata. KEY ja PWR peavad endiselt äratama. Katseta käsitsi kuvamist, USB ühendamist 9% juures ja akutoidet 10% juures. Jätkamisel kontrolli uut intervalli, öörahu ning päeva pildi järjekorra säilimist. Uuenduste akupiir on endiselt 40%.
+
 - Kui pildivahetus näib seisvat, võrdle olekuvälju `slideMinutes`, `dailyPhoto`, `slideFavorites`, `slidesPaused`, `climate`, `timeReady` ja `quietHours`. Päeva pildi korral on intervall null. Katseta ilma lemmikuteta, ühe juba ekraanil oleva lemmikuga ja kolme lemmikuga. Tühjast valikust ei tohi raam üle minna kogu galerii näitamisele.
 - Kontrolli kolme lemmikuga kolme järjestikust hommikut. Iga foto peab ilmuma üks kord. Taaskäivita pärast esimest pilti ja kontrolli, et sama päeva jooksul teist automaatset vahetust ei tule. Paneeli kinnituse puudumisel peab vahetus peatuma. Enne uuesti alustamist kontrolli toidet ja BUSY signaali.
 - Kui raam vilgub öösel, kontrolli Eesti kohalikku aega ning erista automaatset vahetust käsitsi saadetud käsust. Kell 22.59 algav viimane minut jäetakse vabaks, et tavapärane täisvärskendus lõpeks enne 23.00. Kontrolli nii foto kui ka sisekliima taimerit, kell 7 jätkumist ja akul eraldi uuenduskontrolliks ärkamist. Test `tests/slideshow.cpp` katab ka mõlemad kellakeeramised.

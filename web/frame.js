@@ -188,7 +188,7 @@ function display(s) {
     full: 'Aku täis',
     idle: 'USB · aku ei lae',
     noBattery: 'USB · akut ei tuvastatud',
-    battery: percent && s.battery <= 15 ? 'Aku hakkab tühjaks saama' : 'Akutoide',
+    battery: s.powerSaver ? 'Säästurežiim' : percent && s.battery <= 15 ? 'Aku hakkab tühjaks saama' : 'Akutoide',
   }[s.charge] || (s.usb ? 'USB · laadimisolek teadmata' : 'Toide teadmata');
   const power = nearFull ? percent + ' · Praktiliselt täis'
     : percent ? powerState + ' · ' + percent : powerState;

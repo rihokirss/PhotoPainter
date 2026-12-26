@@ -50,7 +50,7 @@ class Frame {
     uint32_t lastCheck = 0;
     const char *updateResult = "";
     void checkRelease();
-    bool roomAuto = false;
+    bool roomAuto = false, powerSaver = false;
     uint32_t intervalMinutes() const;
     uint32_t panelDelay();
     const char *runScheduled();

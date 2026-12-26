@@ -84,6 +84,7 @@ void Frame::updateStatus() {
     status["slidesPaused"] = slides.enabled() && !gallery.canSlide(slides.favorites);
     const auto room = gallery.climate();
     status["roomMode"] = int(roomAuto);
+    status["powerSaver"] = powerSaver;
     status["roomPhoto"] = room.valid == roomWithPhoto;
     status["roomRevision"] = gallery.climateRevision();
     status["roomAt"] = room.date;
@@ -164,6 +165,13 @@ void Frame::samplePower(bool sensors) {
         readings = measure();
     else
         readPower(readings);
+    const bool paused = slideshow::powerSaver(powerSaver, readings.usb, readings.battery);
+    if (powerSaver && !paused) {
+        // Resume from the current time without replaying missed refreshes.
+        scheduleStart = millis();
+        dailyDue = 0;
+    }
+    powerSaver = paused;
     if (chargeDisplay.sample(readings.charge, readings.battery, millis(), clockReady() ? time(nullptr) : 0))
         prefs.putUInt("lastFull", chargeDisplay.lastFull);
 }
@@ -222,6 +230,9 @@ void Frame::setup() {
         prefs.getBytes("dailyRound", &dailyRound, sizeof(dailyRound));
     scheduleStart = millis();
     const bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+    // A wake scheduled before the battery dropped may be for either OTA or the panel.
+    if (timer && powerSaver && readings.onBattery() && digitalRead(keyPin) && digitalRead(bootPin))
+        sleepNow();
     const auto now = uint32_t(time(nullptr));
     const auto interval = intervalMinutes();
     if ((timer || !strcmp(boardWakeReason(), "USB")) && panelDue) {
@@ -266,6 +277,7 @@ uint32_t Frame::intervalMinutes() const {
 
 // Zero means due now. UINT32_MAX means no display wake should be armed.
 uint32_t Frame::panelDelay() {
+    if (powerSaver) return UINT32_MAX;
     const auto interval = intervalMinutes();
     const time_t now = time(nullptr);
     if (slides.quiet && !clockReady()) return UINT32_MAX;
@@ -292,10 +304,12 @@ uint32_t Frame::panelDelay() {
 }
 
 const char *Frame::runScheduled() {
+    const bool climate = gallery.climate().valid;
+    samplePower(climate);
+    if (powerSaver) return nullptr;
     scheduleStart = millis();
     if (!quietLights) setLights(indicators::Mode::Work);
-    if (gallery.climate().valid) {
-        samplePower(true);
+    if (climate) {
         if (!isfinite(readings.temperature) || !isfinite(readings.humidity) || !clockReady())
             return "Näitude uuendamiseks puudub kellaaeg või mõõtmine";
         const auto next = sampleRoom(readings.temperature, readings.humidity);
@@ -325,6 +339,8 @@ const char *Frame::runScheduled() {
 void Frame::sleepNow() {
     setLights(indicators::Mode::Off);
     enableButtonWake();
+    // Check after clearing stale PMIC events, before planning either wake timer.
+    samplePower();
     const uint32_t now = time(nullptr);
     const auto wait = panelDelay();
     uint32_t delayMs = wait == UINT32_MAX ? 0 : std::max(1000u, wait);
@@ -340,8 +356,6 @@ void Frame::sleepNow() {
             updateWake = true;
         }
     }
-    // A cable inserted just before clearing stale PMIC events must still wake Wi-Fi.
-    samplePower();
     if (readings.usb) {
         delayMs = 1000;
         updateWake = true;

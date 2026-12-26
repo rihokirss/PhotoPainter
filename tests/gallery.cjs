@@ -406,6 +406,15 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     status.slidesPaused = false;
     await p.evaluate(() => refresh());
     assert.match(await p.textContent('#slideHint'), /kell 8/);
+    Object.assign(status, { powerSaver: true, usb: false, charge: 'battery', battery: 9 });
+    await p.evaluate(() => refresh());
+    assert.match(await p.textContent('#slideHint'), /Säästurežiim/);
+    assert.match(await p.textContent('#formatLabel'), /Pausil/);
+    assert.equal(await p.textContent('#chargeStatus'), 'Säästurežiim · 9%');
+    assert(await p.locator('#surprise').isEnabled());
+    Object.assign(status, { powerSaver: false, usb: true, charge: 'charging' });
+    await p.evaluate(() => refresh());
+    assert.match(await p.textContent('#slideHint'), /kell 8/);
     assert.equal(await p.inputValue('#slides'), 'daily');
     assert.equal(status.id, 14);
     assert.deepEqual(posts.slice(beforeSchedule), Array(4).fill('/api/slides'));
@@ -665,6 +674,15 @@ const html = gunzipSync(execFileSync('python3', ['tools/bundle.py'])).toString()
     for (const mode of [1, 0]) {
       await p.selectOption('#roomMode', String(mode));
       await p.waitForFunction((value) => !pending && latest.roomMode === value, mode);
+      if (mode === 1) {
+        Object.assign(status, { powerSaver: true, battery: 9, usb: false, charge: 'battery' });
+        await p.evaluate(() => refresh());
+        assert.match(await p.textContent('#roomHint'), /Säästurežiim/);
+        assert.equal(await p.inputValue('#roomMode'), '1');
+        Object.assign(status, { powerSaver: false, battery: 10 });
+        await p.evaluate(() => refresh());
+        assert.match(await p.textContent('#roomHint'), /10 minuti/);
+      }
     }
     for (const width of [320, 390, 1100]) {
       await p.setViewportSize({ width, height: 800 });

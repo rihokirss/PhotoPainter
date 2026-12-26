@@ -4,6 +4,13 @@
 #include <vector>
 
 namespace slideshow {
+// A failed gauge read cannot clear a previously observed low battery.
+inline bool powerSaver(bool previous, bool usb, int battery) {
+    if (usb) return false;
+    if (battery < 0 || battery > 100) return previous;
+    return battery < 10;
+}
+
 inline bool valid(uint32_t minutes) {
     switch (minutes) {
     case 0:
